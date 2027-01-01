@@ -30,6 +30,8 @@ struct RideSkiPicker: View {
             Picker("Jet ski", selection: Binding { id } set: { model.setSki($0, for: ride) }) {
                 ForEach(skis) { Text($0.name).tag($0.id) }
             }
+            // A menu's height doesn't grow, so a name on two lines would spill out of its box.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 }
