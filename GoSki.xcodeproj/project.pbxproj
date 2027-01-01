@@ -39,7 +39,7 @@
 /* Begin PBXFileReference section */
 		4231AC3B1F17AC79B730878A /* GoSki.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GoSki.entitlements; sourceTree = "<group>"; };
 		4753A1E5F3B0F4C436F8690E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		99F75CD4EF0C7746C1B1E201 /* GoSki.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoSki.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		99F75CD4EF0C7746C1B1E201 /* PWC Tracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PWC Tracker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB274B6665AFC89C1B20E569 /* GoSki-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoSki-Info.plist"; sourceTree = "<group>"; };
 		CD1D8E7B557D19EC60D8A4A2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		D00100FD995EB10245892857 /* GoSkiWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoSkiWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -115,7 +115,7 @@
 		DDB4D9D1EB6AE9ECC2A841FA /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				99F75CD4EF0C7746C1B1E201 /* GoSki.app */,
+				99F75CD4EF0C7746C1B1E201 /* PWC Tracker.app */,
 				D00100FD995EB10245892857 /* GoSkiWatch.app */,
 			);
 			name = Products;
@@ -147,7 +147,7 @@
 				86AAC0D9BFA204A852EBADFD /* GoSkiKit */,
 			);
 			productName = GoSki;
-			productReference = 99F75CD4EF0C7746C1B1E201 /* GoSki.app */;
+			productReference = 99F75CD4EF0C7746C1B1E201 /* PWC Tracker.app */;
 			productType = "com.apple.product-type.application";
 		};
 		F58380BDB7CA7068EFA3C4F5 /* GoSkiWatch */ = {
@@ -258,7 +258,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSki-Info.plist";
@@ -278,7 +278,8 @@
 				);
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = GoSki;
+				PRODUCT_NAME = "PWC Tracker";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -293,7 +294,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";
@@ -328,7 +329,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSki-Info.plist";
@@ -348,7 +349,8 @@
 				);
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = GoSki;
+				PRODUCT_NAME = "PWC Tracker";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -424,7 +426,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";

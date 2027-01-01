@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "6230E9A7ECA11A6C15DCE179"
-               BuildableName = "GoSki.app"
+               BuildableName = "PWC Tracker.app"
                BlueprintName = "GoSki"
                ReferencedContainer = "container:GoSki.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6230E9A7ECA11A6C15DCE179"
-            BuildableName = "GoSki.app"
+            BuildableName = "PWC Tracker.app"
             BlueprintName = "GoSki"
             ReferencedContainer = "container:GoSki.xcodeproj">
          </BuildableReference>
@@ -54,7 +54,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6230E9A7ECA11A6C15DCE179"
-            BuildableName = "GoSki.app"
+            BuildableName = "PWC Tracker.app"
             BlueprintName = "GoSki"
             ReferencedContainer = "container:GoSki.xcodeproj">
          </BuildableReference>
@@ -71,7 +71,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "6230E9A7ECA11A6C15DCE179"
-            BuildableName = "GoSki.app"
+            BuildableName = "PWC Tracker.app"
             BlueprintName = "GoSki"
             ReferencedContainer = "container:GoSki.xcodeproj">
          </BuildableReference>

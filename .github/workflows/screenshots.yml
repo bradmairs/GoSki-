@@ -22,12 +22,14 @@ jobs:
       matrix:
         include:
           - scheme: GoSki
+            app: PWC Tracker
             platform: iOS Simulator
             products: Debug-iphonesimulator
             device: iPhone 16 Pro
             bundle: com.bradmairs.pwctracker
             screens: ride live finish logbook detail charts records garage laps tow lapresults zones slowzone service group replay
           - scheme: GoSkiWatch
+            app: GoSkiWatch
             platform: watchOS Simulator
             products: Debug-watchsimulator
             device: Apple Watch Series 10 (46mm)
@@ -47,7 +49,7 @@ jobs:
         run: |
           mkdir shots
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "build/Build/Products/${{ matrix.products }}/${{ matrix.scheme }}.app"
+          xcrun simctl install "$UDID" "build/Build/Products/${{ matrix.products }}/${{ matrix.app }}.app"
           if [ "${{ matrix.scheme }}" = GoSki ]; then
             xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
           fi
