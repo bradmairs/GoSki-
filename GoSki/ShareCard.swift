@@ -70,7 +70,11 @@ struct RouteShape: Shape {
         guard let first = track.first?.coordinate else { return Path() }
         // Flat projection around the start; longitude shrinks with latitude.
         let squeeze = cos(first.latitude * .pi / 180)
-        let points = track.map { CGPoint(x: ($0.coordinate.longitude - first.longitude) * squeeze, y: first.latitude - $0.coordinate.latitude) }
+        let points: [CGPoint] = track.map { point in
+            let x: Double = (point.coordinate.longitude - first.longitude) * squeeze
+            let y: Double = first.latitude - point.coordinate.latitude
+            return CGPoint(x: x, y: y)
+        }
         let (xs, ys) = (points.map(\.x), points.map(\.y))
         let (minX, maxX, minY, maxY) = (xs.min()!, xs.max()!, ys.min()!, ys.max()!)
         let scale = min(rect.width / max(maxX - minX, 1e-9), rect.height / max(maxY - minY, 1e-9))

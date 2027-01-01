@@ -169,7 +169,8 @@ final class RideRecorder: NSObject {
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let data else { return }
             let (a, g) = (data.userAcceleration, data.gravity)
-            let total = (pow(a.x + g.x, 2) + pow(a.y + g.y, 2) + pow(a.z + g.z, 2)).squareRoot()
+            let (x, y, z) = (a.x + g.x, a.y + g.y, a.z + g.z)
+            let total: Double = (x * x + y * y + z * z).squareRoot()
             let sample = MotionSample(time: boot.addingTimeInterval(data.timestamp), g: total)
             MainActor.assumeIsolated { self?.engine?.ingest(sample) }
         }

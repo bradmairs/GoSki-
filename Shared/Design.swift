@@ -45,8 +45,11 @@ struct Waves: View {
         func path(in rect: CGRect) -> Path {
             Path { path in
                 path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-                for x in stride(from: 0, through: 1, by: 0.02) {
-                    let y = level + height * sin(x * 2 * .pi * 1.3 + phase) * 0.7 + height * sin(x * 2 * .pi * 2.1 - phase * 0.6) * 0.3
+                for step in 0...50 {
+                    let x = Double(step) / 50
+                    let swell: Double = sin(x * 8.2 + phase) * 0.7
+                    let chop: Double = sin(x * 13.2 - phase * 0.6) * 0.3
+                    let y: Double = level + height * (swell + chop)
                     path.addLine(to: CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height))
                 }
                 path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))

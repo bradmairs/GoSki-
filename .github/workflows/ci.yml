@@ -11,7 +11,7 @@ jobs:
     name: Core tests
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test --package-path GoSkiKit
 
   app:
@@ -27,7 +27,7 @@ jobs:
           - scheme: GoSkiWatch
             platform: watchOS Simulator
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build
         run: |
           set -o pipefail
