@@ -131,12 +131,12 @@ struct RideDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 SpeedLegend(track: ride.track, units: units)
             }
+            if !(summary.laps ?? []).isEmpty { section("Laps") { ModeResults(summary: summary) } }
+            if !(summary.towRuns ?? []).isEmpty { section("Tow runs") { ModeResults(summary: summary) } }
             if chart.count > 1 {
                 RideCharts(points: chart, start: summary.start, units: units, selection: $selection).padding().glassCard()
             }
             if !summary.notes.isEmpty { Text(summary.notes) }
-            if !(summary.laps ?? []).isEmpty { section("Laps") { ModeResults(summary: summary) } }
-            if !(summary.towRuns ?? []).isEmpty { section("Tow runs") { ModeResults(summary: summary) } }
             SummaryTiles(summary: summary)
 
             if summary.averageHeartRate != nil {

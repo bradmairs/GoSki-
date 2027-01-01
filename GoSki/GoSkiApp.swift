@@ -28,7 +28,14 @@ struct ContentView: View {
             RideTab().tabItem { Label("Ride", systemImage: "water.waves") }.tag(0)
             LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }.tag(1)
             RecordsTab().tabItem { Label("Records", systemImage: "trophy.fill") }.tag(2)
-            SettingsTab().tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
+            SwiftUI.Group {
+                switch AppModel.demoScreen {
+                case "zones": NavigationStack { SlowZonesView() }
+                case "service": NavigationStack { ServiceView() }
+                default: SettingsTab()
+                }
+            }
+            .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
         }
         .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}

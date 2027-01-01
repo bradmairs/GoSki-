@@ -29,6 +29,7 @@ struct ReplayView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 Toggle("Show the map", isOn: $showsMap)
                 Text("Leave the map off to share the ride without showing where you were.").font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let video {
                     ShareLink(item: video) {
                         Label("Share video", systemImage: "square.and.arrow.up").font(.title3).frame(maxWidth: .infinity, minHeight: 50)

@@ -27,13 +27,15 @@ struct NumberField: View {
     @Binding var value: Double
 
     var body: some View {
-        LabeledContent(title) {
-            TextField(title, value: Binding { value } set: { value = max(0, $0) }, format: .number.precision(.fractionLength(0...1)))
-                .multilineTextAlignment(.trailing)
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
+        let field = TextField(title, value: Binding { value } set: { value = max(0, $0) }, format: .number.precision(.fractionLength(0...1)))
+        #if os(iOS)
+        LabeledContent(title) { field.multilineTextAlignment(.trailing).keyboardType(.decimalPad) }
+        #else
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            field
         }
+        #endif
     }
 }
 

@@ -57,7 +57,7 @@ final class AppModel {
             settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
                                   SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
             settings.service.startingHours = 46.2
-            let lapStart = Date.now.addingTimeInterval(-3600)
+            let lapStart = Date.now.addingTimeInterval(-3 * 86400)
             try? store.save(DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400)))
             for i in 0..<5 {
                 let start = Date.now.addingTimeInterval(-Double(i * 4 + 1) * 86400)
@@ -71,6 +71,12 @@ final class AppModel {
         if isDemo {
             switch Self.demoScreen {
             case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "slowzone":
+                recorder.showDemo(settings: settings)
+                if let place = recorder.snapshot.position {
+                    settings.slowZones.append(SlowZone(name: "Swim beach", center: place, radius: 200, limit: 10 / 3.6))
+                }
+                recorder.showDemo(settings: settings)
             case "group", "groupride":
                 settings.groupID = "__defaultOwner__/group-demo"
                 settings.riderName = "Me"

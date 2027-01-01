@@ -258,6 +258,7 @@ final class GroupService {
     func showDemo(around place: Coordinate) {
         let zone = CKRecordZone.ID(zoneName: "group-demo", ownerName: CKCurrentUserDefaultName)
         groups = [Group(zone: zone, name: "Sunday crew", isOwned: true)]
+        lastSent = .now
         riders = [
             Rider(id: "1", name: "Alex", coordinate: place.moved(metres: 420, bearing: 40), speed: 16, updated: .now, isOverboard: false),
             Rider(id: "2", name: "Jordan", coordinate: place.moved(metres: 900, bearing: 130), speed: 0.3, updated: .now.addingTimeInterval(-20), isOverboard: false),

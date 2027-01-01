@@ -51,7 +51,7 @@ public enum DemoRide {
         var settings = base
         settings.mode = .laps
         let engine = RideEngine(settings: settings, source: .watch, start: start)
-        var position = Coordinate(latitude: 25.7617, longitude: -80.1400)
+        var position = Coordinate(latitude: 25.7617, longitude: -80.1000)
         var (course, speed, turned) = (0.0, 0.0, 0.0)
         for t in 0..<seconds {
             let lap = Int(turned / 360)

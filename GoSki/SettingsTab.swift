@@ -3,18 +3,17 @@ import SwiftUI
 
 struct SettingsTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = ["zones", "service"].filter { $0 == AppModel.demoScreen }
 
     var body: some View {
         @Bindable var model = model
         let units = model.settings.units
-        NavigationStack(path: $path) {
+        NavigationStack {
             Form {
                 Group {
                     Section {
-                        NavigationLink(value: "zones") { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
-                        NavigationLink(value: "service") { Label("Service", systemImage: "wrench.adjustable.fill").badge(Text(model.settings.service.message(at: .now))) }
-                        NavigationLink(value: "courses") { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
+                        NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
+                        NavigationLink { ServiceView() } label: { Label("Service", systemImage: "wrench.adjustable.fill").badge(Text(model.settings.service.message(at: .now))) }
+                        NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
                     }
                     Section {
                         TextField("Name", text: $model.settings.craft.name)
@@ -73,13 +72,6 @@ struct SettingsTab: View {
             .scrollContentBackground(.hidden)
             .background(OceanBackground())
             .navigationTitle("Garage")
-            .navigationDestination(for: String.self) { screen in
-                switch screen {
-                case "zones": SlowZonesView()
-                case "service": ServiceView()
-                default: CoursesView()
-                }
-            }
         }
     }
 
