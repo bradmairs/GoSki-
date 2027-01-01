@@ -231,9 +231,9 @@ struct SummaryView: View {
         }
         .navigationTitle(summary.title)
         .task {
-            ride = await model.loadRide(summary.id)
-            layers = ride.map { RouteLayers(ride: $0, maxPoints: 200) }
-            chart = ride.map { Analysis.charted($0, limit: 150) } ?? []
+            guard let loaded = await model.loadRide(summary.id) else { return }
+            (layers, chart) = await Task.detached { (RouteLayers(ride: loaded, maxPoints: 200), Analysis.charted(loaded, limit: 150)) }.value
+            ride = loaded
         }
     }
 }

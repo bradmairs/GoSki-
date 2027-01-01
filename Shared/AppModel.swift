@@ -2,6 +2,9 @@ import CloudKit
 import Foundation
 import GoSkiKit
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 @MainActor
 @Observable
@@ -116,6 +119,7 @@ final class AppModel {
             }
         } else {
             connectSync()
+            Task(priority: .utility) { await recountTurns() }
             // A position left behind by a ride that ended offline or in a crash.
             if !settings.isSharing(at: .now) || !recorder.isActive { Task { await group.stopSharing() } }
         }
@@ -289,6 +293,18 @@ final class AppModel {
         rides = updated
     }
 
+    /// Gives rides from before wide turns counted their turns, once. One at a time in the background: each has to be read in full.
+    private func recountTurns() async {
+        for id in rides.filter(\.needsRecount).map(\.id) {
+            guard !recorder.isActive else { return }
+            guard let ride = await loadRide(id), var summary = rides.first(where: { $0.id == id }) else { continue }
+            summary.turns = ride.summary.turns
+            summary.turnRule = RideSummary.currentTurnRule
+            try? store.save(summary)
+            list(summary)
+        }
+    }
+
     func loadRide(_ id: UUID) async -> Ride? {
         let store = store
         return await Task.detached { try? store.load(id) }.value
@@ -334,6 +350,7 @@ final class AppModel {
         if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
         #else
         sync.requestRides()
+        if UIApplication.shared.applicationState == .active { sync.watchLive() }
         #endif
     }
 
@@ -363,16 +380,20 @@ final class AppModel {
             guard let self else { return false }
             self.watchLive = nil
             // A resend must not overwrite a title or notes edited here, or undo a delete.
-            return self.hasRide(ride.id.uuidString) || self.update(ride)
+            if self.hasRide(ride.id.uuidString) { return true }
+            var ride = ride
+            ride.recountTurns()
+            return self.update(ride)
         }
         sync.hasRide = { [weak self] in self?.hasRide($0) ?? false }
         sync.onLive = { [weak self] live in
             guard let self else { return }
             self.watchLive = live
             self.watchLiveReceived = .now
+            if UIApplication.shared.applicationState == .active { self.sync.watchLive() }
             Task {
-                try? await Task.sleep(for: .seconds(10))
-                if Date.now.timeIntervalSince(self.watchLiveReceived) >= 9.5 { self.watchLive = nil }
+                try? await Task.sleep(for: .seconds(25))
+                if Date.now.timeIntervalSince(self.watchLiveReceived) >= 24.5 { self.watchLive = nil }
             }
         }
         #endif

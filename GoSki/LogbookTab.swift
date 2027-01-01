@@ -111,16 +111,19 @@ struct RideDetailView: View {
             failed = true
             return
         }
-        let result = await Task.detached { () -> (RouteLayers, [TrackPoint], [SpeedRun], URL?) in
+        let result = await Task.detached { () -> (RouteLayers, [TrackPoint], [SpeedRun]) in
             let runs = Analysis.speedRuns(RouteProgress(loaded).points, threshold: max(8, loaded.summary.topSpeed * 0.7))
-            let day = loaded.summary.start.formatted(.iso8601.year().month().day())
-            let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
-            let written = (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil
-            return (RouteLayers(ride: loaded, maxPoints: 1500), Analysis.charted(loaded, limit: 400), Array(runs.prefix(5)), written ? url : nil)
+            return (RouteLayers(ride: loaded, maxPoints: 1500), Analysis.charted(loaded, limit: 400), Array(runs.prefix(5)))
         }.value
-        (layers, chart, runs, gpx) = result
+        (layers, chart, runs) = result
         ride = loaded
         if ["charts", "graphs"].contains(AppModel.demoScreen) { selection = chart[chart.count / 3] }
+        // Takes as long as all the rest, so the ride doesn't wait for it.
+        gpx = await Task.detached(priority: .utility) { () -> URL? in
+            let day = loaded.summary.start.formatted(.iso8601.year().month().day())
+            let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
+            return (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil ? url : nil
+        }.value
     }
 
     private func content(_ ride: Ride) -> some View {

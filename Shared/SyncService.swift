@@ -29,6 +29,8 @@ final class SyncService: NSObject {
     /// Given to the system since launch, so an unanswered ride isn't queued over and over.
     @ObservationIgnored private var handedOver: Set<String> = []
     @ObservationIgnored private var lastLive = Date.distantPast
+    /// When the phone last said the ride is on its screen.
+    @ObservationIgnored private var lastWatched = Date.distantPast
     @ObservationIgnored private var assembler = Parcel.Assembler()
 
     func activate() {
@@ -53,8 +55,8 @@ final class SyncService: NSObject {
     #if os(watchOS)
     func send(live snapshot: LiveSnapshot) {
         guard isCounterpartInstalled, let session, session.isReachable,
-              // Each message wakes the phone, so every other second is enough.
-              Date.now.timeIntervalSince(lastLive) > 1.5,
+              // Each message wakes the phone and costs both batteries: hurry only while someone's looking.
+              Date.now.timeIntervalSince(lastLive) > (Date.now.timeIntervalSince(lastWatched) < 60 ? 1.5 : 9.5),
               let data = try? RideStore.encoder().encode(snapshot) else { return }
         lastLive = .now
         session.sendMessageData(data, replyHandler: nil)
@@ -83,11 +85,11 @@ final class SyncService: NSObject {
     }
 
     private func send(_ ids: [String], from store: RideStore, over session: WCSession) async {
+        // The system carries on with these if the watch sleeps part-way, as it may just after a ride.
+        // Any the phone turns out to have are called off again.
+        ids.forEach { queue($0, from: store, over: session) }
         // Reaching the phone wakes its app, so this works with the phone in a pocket.
-        guard session.isReachable, let missing = try? await Self.ask(session, ["have": ids])["missing"] as? [String] else {
-            ids.forEach { queue($0, from: store, over: session) }
-            return
-        }
+        guard session.isReachable, let missing = try? await Self.ask(session, ["have": ids])["missing"] as? [String] else { return }
         ids.filter { !missing.contains($0) }.forEach(confirm)
         for id in missing {
             do {
@@ -98,10 +100,10 @@ final class SyncService: NSObject {
                     let reply = try await Self.ask(session, ["ride": id, "piece": piece, "number": number, "count": pieces.count])
                     isSaved = reply["saved"] as? Bool ?? false
                 }
-                if isSaved { confirm(id) } else { queue(id, from: store, over: session) }
+                if isSaved { confirm(id) }
             } catch {
-                // Out of range part-way: the system can finish the job later.
-                queue(id, from: store, over: session)
+                // Out of range part-way: the system finishes the job later.
+                guard session.isReachable else { return }
             }
         }
     }
@@ -133,6 +135,13 @@ final class SyncService: NSObject {
     func requestRides() {
         guard isCounterpartInstalled, let session, session.isReachable else { return }
         session.sendMessage(["sendRides": true], replyHandler: nil)
+    }
+
+    /// Tells the watch the ride is on this screen, so it sends often. Needs repeating every minute.
+    func watchLive() {
+        guard Date.now.timeIntervalSince(lastWatched) > 30, isCounterpartInstalled, let session, session.isReachable else { return }
+        lastWatched = .now
+        session.sendMessage(["watching": true], replyHandler: nil)
     }
 
     private func answer(_ message: [String: Any]) -> [String: Any] {
@@ -185,7 +194,11 @@ extension SyncService: WCSessionDelegate {
 
     #if os(watchOS)
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        if message["sendRides"] != nil { Task { @MainActor in onReady() } }
+        let (wantsRides, isWatching) = (message["sendRides"] != nil, message["watching"] != nil)
+        Task { @MainActor in
+            if isWatching { lastWatched = .now }
+            if wantsRides { onReady() }
+        }
     }
 
     nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {

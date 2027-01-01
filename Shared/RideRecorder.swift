@@ -33,6 +33,8 @@ final class RideRecorder: NSObject {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var alertExpiry: Date?
     @ObservationIgnored private var isStarting = false
+    @ObservationIgnored private var usesCompass = false
+    @ObservationIgnored private var lastMoving = Date.distantPast
     #if os(watchOS)
     /// Shows the finish screen: unlocking the watch mid-ride nearly always means the ride is over.
     var showsFinish = false
@@ -113,7 +115,8 @@ final class RideRecorder: NSObject {
         location.showsBackgroundLocationIndicator = true
         #endif
         location.startUpdatingLocation()
-        if CLLocationManager.headingAvailable() { location.startUpdatingHeading() }
+        usesCompass = false
+        lastMoving = .now
         startMotion()
         startTicker()
 
@@ -232,9 +235,36 @@ final class RideRecorder: NSObject {
         snapshot = engine.snapshot(at: .now)
     }
 
+    private static let fullMotionRate = 1.0 / 50
+    private static let idleMotionRate = 1.0 / 10
+
+    /// Turns sensors down when they have nothing to tell, which saves battery on long days with a lot of floating about.
+    private func adjustSensors() {
+        #if os(watchOS)
+        let isOnScreen = WKApplication.shared().applicationState == .active
+        #else
+        let isOnScreen = UIApplication.shared.applicationState == .active
+        #endif
+        // Under way, the GPS gives the direction. With the screen off, nobody sees the arrow.
+        let wantsCompass = isOnScreen && snapshot.speed <= 3 && CLLocationManager.headingAvailable()
+        if wantsCompass != usesCompass {
+            usesCompass = wantsCompass
+            if wantsCompass {
+                location.startUpdatingHeading()
+            } else {
+                location.stopUpdatingHeading()
+                compassHeading = nil
+            }
+        }
+        // Jumps and hits only happen under way. Without GPS there's no telling, so stay at full rate.
+        if snapshot.speed >= 1.5 || !snapshot.hasGPS { lastMoving = .now }
+        let rate = Date.now.timeIntervalSince(lastMoving) > 15 || phase == .paused ? Self.idleMotionRate : Self.fullMotionRate
+        if motion.isDeviceMotionActive, motion.deviceMotionUpdateInterval != rate { motion.deviceMotionUpdateInterval = rate }
+    }
+
     private func startMotion() {
         guard motion.isDeviceMotionAvailable else { return }
-        motion.deviceMotionUpdateInterval = 1 / 50
+        motion.deviceMotionUpdateInterval = Self.fullMotionRate
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let data else { return }
             let (a, g) = (data.userAcceleration, data.gravity)
@@ -267,6 +297,7 @@ final class RideRecorder: NSObject {
         updateWaterLock()
         #endif
         snapshot = engine.snapshot(at: .now)
+        adjustSensors()
         onSnapshot(snapshot)
         let new = engine.drainAlerts()
         if let next = new.first(where: \.isWarning) ?? new.last {
