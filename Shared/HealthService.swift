@@ -61,7 +61,8 @@ final class HealthService: NSObject {
                        altitude: 0, horizontalAccuracy: 10, verticalAccuracy: -1,
                        course: $0.course ?? -1, speed: $0.speed, timestamp: $0.time)
         }
-        guard !locations.isEmpty else { return }
+        // Routes can be refused on their own. The workout is in Health either way.
+        guard !locations.isEmpty, store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized else { return }
         let route = HKWorkoutRouteBuilder(healthStore: store, device: .local())
         try await route.insertRouteData(locations)
         try await route.finishRoute(with: workout, metadata: nil)

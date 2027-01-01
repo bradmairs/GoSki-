@@ -150,7 +150,7 @@ final class AppModel {
     #if os(watchOS)
     /// The workout is kept running until the ride is saved, so this happens even with the wrist down.
     private func startAutoSave() {
-        delayAutoSave(by: 15)
+        autoSaveAt = .now.addingTimeInterval(15)
         Task {
             while let time = autoSaveAt {
                 if time <= .now { savePendingRide() }
@@ -161,7 +161,8 @@ final class AppModel {
 
     /// Gives the rider time to answer a question on screen.
     func delayAutoSave(by seconds: TimeInterval) {
-        if pendingRide != nil { autoSaveAt = .now.addingTimeInterval(seconds) }
+        // nil after a failed save: the countdown has stopped, so don't show one.
+        if autoSaveAt != nil { autoSaveAt = .now.addingTimeInterval(seconds) }
     }
     #endif
 

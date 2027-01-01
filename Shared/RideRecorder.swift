@@ -53,7 +53,7 @@ final class RideRecorder: NSObject {
         health.onHeartRate = { [weak self] bpm, time in self?.engine?.ingest(heartRate: bpm, at: time) }
         health.onSessionPaused = { [weak self] isPaused in
             // Pressing both watch buttons pauses the workout; keep the ride in step.
-            if isPaused { self?.pause() } else { self?.resume() }
+            if isPaused { self?.pause(tellsHealth: false) } else { self?.resume(tellsHealth: false) }
         }
         health.onSessionLost = { [weak self] in self?.sessionLost() }
         health.onActiveEnergy = { [weak self] kcal in self?.engine?.update(activeEnergy: kcal) }
@@ -148,19 +148,20 @@ final class RideRecorder: NSObject {
     }
     #endif
 
-    func pause() {
+    /// `tellsHealth` is false when the workout changed first: pausing a paused workout is an error.
+    func pause(tellsHealth: Bool = true) {
         guard phase == .recording else { return }
         engine?.pause(at: .now)
         phase = .paused
-        health.pause()
+        if tellsHealth { health.pause() }
         tick()
     }
 
-    func resume() {
+    func resume(tellsHealth: Bool = true) {
         guard phase == .paused else { return }
         engine?.resume(at: .now)
         phase = .recording
-        health.resume()
+        if tellsHealth { health.resume() }
         tick()
     }
 
