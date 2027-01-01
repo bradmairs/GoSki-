@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct GoSkiApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: PhoneDelegate
     @State private var model = AppModel.shared
 
     var body: some Scene {

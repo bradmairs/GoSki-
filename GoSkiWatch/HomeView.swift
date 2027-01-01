@@ -38,6 +38,12 @@ struct HomeView: View {
                 }
                 ModePicker()
                 NavigationLink {
+                    GroupList().navigationTitle("Ride group")
+                } label: {
+                    Label("Ride group", systemImage: "person.3.fill")
+                        .foregroundStyle(model.settings.isSharing(at: .now) ? .green : .primary)
+                }
+                NavigationLink {
                     FuelView()
                 } label: {
                     LabeledContent {

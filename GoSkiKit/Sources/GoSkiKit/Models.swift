@@ -315,10 +315,25 @@ public struct RideSettings: Codable, Hashable, Sendable {
     /// Course to race next; nil to mark a new line on the water.
     public var courseID: UUID?
     public var service = ServiceLog()
+    /// Shown to the rider's group.
+    public var riderName = ""
+    /// The iCloud group positions go to.
+    public var groupID: String?
+    /// When the rider last turned sharing on, and when it last ended.
+    public var shareStarted: Date?
+    public var shareEnded: Date?
     /// Newest wins when the phone and watch disagree.
     public var modified = Date.distantPast
 
     public init() {}
+
+    static let shareExpiry = 12 * 3600.0
+
+    /// Sharing covers one outing: it ends with the ride, and lapses if no ride follows.
+    public func isSharing(at now: Date) -> Bool {
+        guard groupID != nil, let shareStarted, now.timeIntervalSince(shareStarted) < Self.shareExpiry else { return false }
+        return shareStarted > shareEnded ?? .distantPast
+    }
 
     public var course: Course? { courses.first { $0.id == courseID } }
 
@@ -350,6 +365,8 @@ public struct RideSettings: Codable, Hashable, Sendable {
         var result = other.modified > modified ? other : self
         result.service.phoneHours = max(service.phoneHours, other.service.phoneHours)
         result.service.watchHours = max(service.watchHours, other.service.watchHours)
+        // An old "on" from one device must never undo an "off" from the other.
+        result.shareEnded = [shareEnded, other.shareEnded].compactMap { $0 }.max()
         return result
     }
 

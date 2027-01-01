@@ -3,9 +3,10 @@ import SwiftUI
 
 struct RideTab: View {
     @Environment(AppModel.self) private var model
+    @State private var path = AppModel.demoScreen == "group" ? ["group"] : []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if let ride = model.pendingRide {
                     FinishView(summary: ride.summary)
@@ -19,6 +20,7 @@ struct RideTab: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(OceanBackground())
+            .navigationDestination(for: String.self) { _ in GroupView() }
             .navigationTitle(model.recorder.isActive ? "Riding" : model.watchLive != nil ? "Live from Apple Watch" : "PWC Tracker")
             .navigationBarTitleDisplayMode(model.recorder.isActive || model.watchLive != nil ? .inline : .large)
         }
@@ -41,6 +43,7 @@ private struct StartView: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding().glassCard()
                     }
                 }
+                GroupCard()
                 HealthCard()
                 ConditionsCard()
 
@@ -177,6 +180,8 @@ struct LiveView: View {
                     if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
                 }
 
+                if !isRemote { GroupCard() }
+
                 if let position = live.position {
                     PositionShareLink(position: position).font(.headline).frame(maxWidth: .infinity, minHeight: 48).glassCard()
                 }
@@ -243,5 +248,28 @@ private struct FinishView: View {
         .confirmationDialog("Discard this ride?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.discardPendingRide() }
         }
+    }
+}
+
+/// Way in to the ride group, showing whether the rider can be seen.
+private struct GroupCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let isSharing = model.settings.isSharing(at: .now)
+        NavigationLink(value: "group") {
+            HStack(spacing: 14) {
+                Image(systemName: "person.3.fill").font(.title3).foregroundStyle(isSharing ? .green : Style.accent)
+                VStack(alignment: .leading) {
+                    Text("Ride group").font(.headline)
+                    Text(isSharing ? "Sharing your location for this ride" : "See your mates and let them see you").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+            .padding().glassCard()
+        }
+        .buttonStyle(.plain)
     }
 }

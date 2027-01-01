@@ -32,6 +32,12 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Tow: counts wakeboard and tube runs automatically, with time and speed
 - Service log: counts engine hours and reminds you by hours or months
 
+**Ride groups and live location** (iCloud)
+- See your group on a map, and let people ashore follow you
+- Off until you turn it on, visible only to people you invite, and ended with the ride
+- Riders update about every 12 seconds while moving. A phone or cellular watch needs a signal
+- Groups are made and joined on an iPhone; after that the watch uses them on its own
+
 **Apple Health and Fitness**
 - Rides are saved as Water Sports workouts with route, speed, calories and, from the watch, heart rate
 - iPhone start screen shows today's Activity rings
@@ -47,6 +53,17 @@ Needs Xcode 16 or later, iOS 17+, watchOS 10+.
 1. Open `GoSki.xcodeproj`.
 2. For both the **GoSki** and **GoSkiWatch** targets, pick your team under *Signing & Capabilities*. If the bundle ID is taken, change it on both; the watch ID must be the phone ID plus `.watchkitapp`, and the watch target's `WKCompanionAppBundleIdentifier` build setting must match the phone ID.
 3. Run the **GoSki** scheme on your iPhone to install both apps, or **GoSkiWatch** for the watch alone.
+
+### iCloud, for ride groups
+
+Needs a paid Apple Developer account. Everything else works without this.
+
+1. In Xcode, for **both** targets, open *Signing & Capabilities* with your team selected. Under **iCloud**, tick **CloudKit** and tick the container `iCloud.com.bradmairs.pwctracker`. If it's missing or red, press **+** and add that exact name, then the refresh button.
+2. If Xcode can't do that itself, go to [Identifiers](https://developer.apple.com/account/resources/identifiers/list): create an **iCloud Container** with that name, then open each App ID (`com.bradmairs.pwctracker` and `com.bradmairs.pwctracker.watchkitapp`), tick **iCloud**, choose **Include CloudKit support**, press **Edit**/**Configure**, select the container and save.
+3. Run the app on a device signed in to iCloud, create a group and share a ride. This creates the `Rider` record type in the development database.
+4. **Before TestFlight or the App Store:** in [CloudKit Console](https://icloud.developer.apple.com/) open **CloudKit Database**, choose the container, and press **Deploy Schema Changes**. Without this, sharing works in Xcode builds but fails for everyone else. Deployed record types and fields can't be removed later.
+
+If you use different bundle IDs, change the container in `Config/GoSki.entitlements` and `Shared/GroupService.swift` too.
 
 To see the app with sample rides, add `-demo` to the scheme's launch arguments. `-demo -screen live` opens one screen directly; the Screenshots workflow uses this.
 

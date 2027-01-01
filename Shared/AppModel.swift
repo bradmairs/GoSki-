@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import GoSkiKit
 import Observation
@@ -14,7 +15,7 @@ final class AppModel {
     var pendingRide: Ride?
 
     var settings: RideSettings {
-        didSet { if settings != oldValue { settingsChanged() } }
+        didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
     }
 
     /// Fuel in the tank before the next ride, 0...1.
@@ -23,6 +24,7 @@ final class AppModel {
     }
 
     let recorder: RideRecorder
+    let group = GroupService()
     @ObservationIgnored let health: HealthService
     @ObservationIgnored let store: RideStore
     @ObservationIgnored private let sync = SyncService()
@@ -48,10 +50,10 @@ final class AppModel {
         } catch {
             fatalError("Can't create the ride folder: \(error)")
         }
+        let launch = Coordinate(latitude: 25.7617, longitude: -80.1400)
         if isDemo {
             settings = RideSettings()
             fuelFraction = 0.9
-            let launch = Coordinate(latitude: 25.7617, longitude: -80.1400)
             settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
                                   SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
             settings.service.startingHours = 46.2
@@ -69,6 +71,12 @@ final class AppModel {
         if isDemo {
             switch Self.demoScreen {
             case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "group", "groupride":
+                settings.groupID = "__defaultOwner__/group-demo"
+                settings.riderName = "Me"
+                settings.shareStarted = .now
+                if Self.demoScreen == "groupride" { recorder.showDemo(settings: settings) }
+                group.showDemo(around: recorder.snapshot.position ?? launch)
             case "laps", "tow":
                 settings.mode = Self.demoScreen == "laps" ? .laps : .tow
                 recorder.showDemo(settings: settings)
@@ -77,6 +85,8 @@ final class AppModel {
             }
         } else {
             connectSync()
+            // A position left behind by a ride that ended offline or in a crash.
+            if !settings.isSharing(at: .now) || !recorder.isActive { Task { await group.stopSharing() } }
         }
     }
 
@@ -89,6 +99,7 @@ final class AppModel {
 
     func endRide() {
         pendingRide = recorder.finish()
+        setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
         if let pendingRide { checkpoint(pendingRide) }
         #if os(iOS)
@@ -126,6 +137,35 @@ final class AppModel {
                 errorMessage = "The ride is saved in PWC Tracker, but not in Health: \(error.localizedDescription)"
             }
         }
+    }
+
+    // MARK: Group
+
+    func setSharing(_ isOn: Bool) {
+        if isOn {
+            settings.shareStarted = .now
+        } else {
+            if settings.isSharing(at: .now) { settings.shareEnded = .now }
+            Task { await group.stopSharing() }
+        }
+    }
+
+    func joinGroup(_ invitation: CKShare.Metadata) async {
+        if let id = await group.accept(invitation) {
+            settings.groupID = id
+        } else {
+            errorMessage = group.problem
+        }
+    }
+
+    func removeGroup(_ removed: GroupService.Group) async {
+        setSharing(false)
+        await group.remove(removed)
+        if !group.groups.contains(where: { $0.id == settings.groupID }) { settings.groupID = nil }
+    }
+
+    private func shareIfWanted(_ live: LiveSnapshot) {
+        if let id = settings.groupID, settings.isSharing(at: .now) { group.send(live, name: settings.riderName, to: id) }
     }
 
     /// Adds to engine hours and keeps any new best lap.
@@ -212,8 +252,12 @@ final class AppModel {
             #endif
         }
         #if os(watchOS)
-        recorder.onSnapshot = { [weak self] in self?.sync.send(live: $0) }
+        recorder.onSnapshot = { [weak self] live in
+            self?.sync.send(live: live)
+            self?.shareIfWanted(live)
+        }
         #else
+        recorder.onSnapshot = { [weak self] in self?.shareIfWanted($0) }
         sync.onRide = { [weak self] ride in
             guard let self else { return }
             // A resend must not overwrite a title or notes edited here.
@@ -233,7 +277,11 @@ final class AppModel {
         sync.activate()
     }
 
-    private func settingsChanged() {
+    private func settingsChanged(from old: RideSettings) {
+        // Turned off, or moved to another group, here or on the other device.
+        if old.groupID != nil, old.isSharing(at: .now), old.groupID != settings.groupID || !settings.isSharing(at: .now) {
+            Task { await group.stopSharing() }
+        }
         if !isStampingSettings {
             // With @Observable this re-enters didSet, hence the flag.
             isStampingSettings = true

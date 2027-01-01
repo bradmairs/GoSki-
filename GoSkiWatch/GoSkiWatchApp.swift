@@ -1,3 +1,4 @@
+import CloudKit
 import GoSkiKit
 import HealthKit
 import SwiftUI
@@ -22,6 +23,10 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     /// "Start on Apple Watch" was tapped on the phone.
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in await AppModel.shared.startRide() }
+    }
+
+    func userDidAcceptCloudKitShare(with invitation: CKShare.Metadata) {
+        Task { @MainActor in await AppModel.shared.joinGroup(invitation) }
     }
 
     func handleActiveWorkoutRecovery() {

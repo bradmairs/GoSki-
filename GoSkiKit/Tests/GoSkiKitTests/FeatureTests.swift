@@ -233,3 +233,51 @@ final class ReplayTests: XCTestCase {
         XCTAssertNil(Replay(Ride(summary: DemoRide.make(start: t0, minutes: 1).summary, track: [])))
     }
 }
+
+final class GroupTests: XCTestCase {
+    func testSharingIsOffUntilStartedAndEndsForGood() {
+        var s = RideSettings()
+        XCTAssertFalse(s.isSharing(at: t0))
+        s.shareStarted = t0
+        XCTAssertFalse(s.isSharing(at: t0), "needs a group")
+        s.groupID = "g"
+        XCTAssertTrue(s.isSharing(at: t0.addingTimeInterval(60)))
+        XCTAssertFalse(s.isSharing(at: t0.addingTimeInterval(13 * 3600)), "lapses")
+
+        // The watch ends the ride; the phone changes something else later without having heard.
+        var watch = s, phone = s
+        watch.shareEnded = t0.addingTimeInterval(3600)
+        watch.modified = t0.addingTimeInterval(3600)
+        phone.maxHeartRate = 175
+        phone.modified = t0.addingTimeInterval(3700)
+        for merged in [watch.merged(with: phone), phone.merged(with: watch)] {
+            XCTAssertEqual(merged.maxHeartRate, 175)
+            XCTAssertFalse(merged.isSharing(at: t0.addingTimeInterval(3800)))
+        }
+        s.shareEnded = t0.addingTimeInterval(3600)
+        s.shareStarted = t0.addingTimeInterval(4000)
+        XCTAssertTrue(s.isSharing(at: t0.addingTimeInterval(4001)))
+    }
+
+    func testPacing() {
+        var p = SharePacer()
+        let far = dock.moved(metres: 200, bearing: 0)
+        XCTAssertTrue(p.shouldSend(at: t0, place: dock, isOverboard: false))
+        XCTAssertFalse(p.shouldSend(at: t0.addingTimeInterval(5), place: far, isOverboard: false))
+        XCTAssertTrue(p.shouldSend(at: t0.addingTimeInterval(6), place: far, isOverboard: true), "overboard goes at once")
+        XCTAssertFalse(p.shouldSend(at: t0.addingTimeInterval(30), place: far, isOverboard: true))
+        XCTAssertTrue(p.shouldSend(at: t0.addingTimeInterval(52), place: far, isOverboard: true))
+        p.retry(after: 20, from: t0.addingTimeInterval(52))
+        XCTAssertFalse(p.shouldSend(at: t0.addingTimeInterval(60), place: dock, isOverboard: true))
+        XCTAssertTrue(p.shouldSend(at: t0.addingTimeInterval(73), place: dock, isOverboard: true))
+    }
+
+    func testPositionsExpire() {
+        var r = Rider(id: "a", name: "Sam", coordinate: dock, speed: 0, updated: t0, isOverboard: false)
+        XCTAssertEqual(r.freshness(at: t0.addingTimeInterval(30)), .live)
+        XCTAssertEqual(r.freshness(at: t0.addingTimeInterval(300)), .old)
+        XCTAssertEqual(r.freshness(at: t0.addingTimeInterval(1200)), .gone)
+        r.isOverboard = true
+        XCTAssertEqual(r.freshness(at: t0.addingTimeInterval(1200)), .old)
+    }
+}
