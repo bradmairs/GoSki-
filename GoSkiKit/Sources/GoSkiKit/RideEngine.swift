@@ -18,6 +18,8 @@ public final class RideEngine {
     private var accumulated: TimeInterval = 0
     private var previous: TrackPoint?
     private var rejected = 0
+    /// Includes fixes while paused, which aren't recorded.
+    private var lastFix: Date?
     private var recentSpeeds: [Double] = []
 
     private var jumpDetector = JumpDetector()
@@ -63,6 +65,7 @@ public final class RideEngine {
               fix.time > (previous?.time ?? .distantPast) else { return }
 
         if isPaused {
+            lastFix = fix.time
             // Navigation still works while paused; nothing is recorded.
             live.position = fix.coordinate
             live.course = fix.course >= 0 ? fix.course : nil
@@ -83,6 +86,7 @@ public final class RideEngine {
             }
         }
         rejected = 0
+        lastFix = fix.time
 
         var speed = fix.speed
         let isSpike = previous.map { dt < 5 && speed - $0.speed > Self.maxPlausibleAcceleration * dt } ?? false
@@ -248,7 +252,7 @@ public final class RideEngine {
         s.lastTow = summary.towRuns?.last
         s.towElapsed = towDetector.current.map { max(0, time.timeIntervalSince($0.start)) }
         // A wrist under water loses GPS: don't keep showing the last speed.
-        if let last = previous?.time, time.timeIntervalSince(last) > 8 {
+        if let last = lastFix, time.timeIntervalSince(last) > 8 {
             s.speed = 0
             s.hasGPS = false
         }

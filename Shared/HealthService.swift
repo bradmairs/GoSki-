@@ -6,11 +6,15 @@ import HealthKit
 final class HealthService: NSObject {
     var onHeartRate: (Double, Date) -> Void = { _, _ in }
     var onActiveEnergy: (Double) -> Void = { _ in }
+    var onSessionPaused: (Bool) -> Void = { _ in }
+    /// The workout ended without being asked to.
+    var onSessionLost: () -> Void = {}
 
     private let store = HKHealthStore()
     #if os(watchOS)
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
+    private var isEnding = false
     #endif
 
     nonisolated static var configuration: HKWorkoutConfiguration {
@@ -70,8 +74,10 @@ final class HealthService: NSObject {
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: Self.configuration)
         builder.delegate = self
+        session.delegate = self
         self.session = session
         self.builder = builder
+        isEnding = false
         session.startActivity(with: date)
         do {
             try await builder.beginCollection(at: date)
@@ -84,13 +90,19 @@ final class HealthService: NSObject {
     func pause() { session?.pause() }
     func resume() { session?.resume() }
 
+    /// Stops the sensors as soon as the ride ends, so an unanswered "Save ride?" doesn't drain the battery.
+    func stopSession() {
+        isEnding = true
+        session?.end()
+    }
+
     /// Ends the workout, saving it to Health when `ride` is given and discarding it otherwise.
     func endSession(saving ride: Ride?) async throws {
         guard let session else { return }
         let builder = builder
         self.session = nil
         self.builder = nil
-        session.end()
+        if session.state != .ended { session.end() }
         guard let builder else { return }
         guard let ride else {
             builder.discardWorkout()
@@ -111,6 +123,7 @@ final class HealthService: NSObject {
         _ = try? await builder.finishWorkout()
     }
     #else
+    func stopSession() {}
     func pause() {}
     func resume() {}
 
@@ -159,6 +172,28 @@ final class HealthService: NSObject {
 }
 
 #if os(watchOS)
+extension HealthService: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+                                    from fromState: HKWorkoutSessionState, date: Date) {
+        Task { @MainActor in
+            guard workoutSession === session, !isEnding else { return }
+            // The state now, not the one reported: after a quick pause and resume an old report would undo the newer tap.
+            switch workoutSession.state {
+            case .paused: onSessionPaused(true)
+            case .running where fromState == .paused: onSessionPaused(false)
+            case .stopped, .ended: onSessionLost()
+            default: break
+            }
+        }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in
+            if workoutSession === session, !isEnding { onSessionLost() }
+        }
+    }
+}
+
 extension HealthService: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ builder: HKLiveWorkoutBuilder, didCollectDataOf types: Set<HKSampleType>) {
         let heartRate = HKQuantityType(.heartRate)

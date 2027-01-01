@@ -60,12 +60,17 @@ public struct RideStore: Sendable {
 
     public func clearCheckpoint() { try? FileManager.default.removeItem(at: checkpointURL) }
 
-    /// Files an interrupted ride into the logbook and returns it.
+    /// Files an interrupted ride into the logbook and returns it. Nil if there's none, or it was already filed
+    /// and the app only died before tidying up: counting it again would double its engine hours.
     @discardableResult
     public func recoverCheckpoint() -> Ride? {
         guard let data = try? Data(contentsOf: checkpointURL),
-              let ride = try? Self.decoder().decode(Ride.self, from: data),
-              (try? save(ride)) != nil else { return nil }
+              let ride = try? Self.decoder().decode(Ride.self, from: data) else { return nil }
+        guard !FileManager.default.fileExists(atPath: rideURL(ride.id).path) else {
+            clearCheckpoint()
+            return nil
+        }
+        guard (try? save(ride)) != nil else { return nil }
         clearCheckpoint()
         return ride
     }

@@ -40,8 +40,15 @@ final class RideRecorder: NSObject {
         location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyBest
         location.activityType = .otherNavigation
+        // Finer than this only redraws the arrow for nothing.
+        location.headingFilter = 4
         authorization = location.authorizationStatus
         health.onHeartRate = { [weak self] bpm, time in self?.engine?.ingest(heartRate: bpm, at: time) }
+        health.onSessionPaused = { [weak self] isPaused in
+            // Pressing both watch buttons pauses the workout; keep the ride in step.
+            if isPaused { self?.pause() } else { self?.resume() }
+        }
+        health.onSessionLost = { [weak self] in self?.sessionLost() }
         health.onActiveEnergy = { [weak self] kcal in self?.engine?.update(activeEnergy: kcal) }
     }
 
@@ -151,6 +158,14 @@ final class RideRecorder: NSObject {
         tick()
     }
 
+    /// Without a workout watchOS may suspend the app at any moment, so bank the ride and tell the rider.
+    private func sessionLost() {
+        guard let engine, phase != .idle else { return }
+        onCheckpoint(engine.ride(endingAt: .now))
+        errorMessage = "The workout was ended by another app or the system, so recording may stop. End this ride and start a new one."
+        playHaptic(warning: true)
+    }
+
     /// Stops recording. Returns the finished ride; the caller decides whether to keep it.
     func finish() -> Ride? {
         guard let engine else { return nil }
@@ -163,6 +178,7 @@ final class RideRecorder: NSObject {
         location.allowsBackgroundLocationUpdates = false
         motion.stopDeviceMotionUpdates()
         alert = nil
+        health.stopSession()
         #if os(watchOS)
         WKInterfaceDevice.current().play(.stop)
         #else
@@ -185,14 +201,14 @@ final class RideRecorder: NSObject {
     private func startMotion() {
         guard motion.isDeviceMotionAvailable else { return }
         motion.deviceMotionUpdateInterval = 1 / 50
-        // Motion timestamps count from boot.
-        let boot = Date.now.addingTimeInterval(-ProcessInfo.processInfo.systemUptime)
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
             guard let data else { return }
             let (a, g) = (data.userAcceleration, data.gravity)
             let (x, y, z) = (a.x + g.x, a.y + g.y, a.z + g.z)
             let total: Double = (x * x + y * y + z * z).squareRoot()
-            let sample = MotionSample(time: boot.addingTimeInterval(data.timestamp), g: total)
+            // Motion timestamps count from boot, on a clock that stops in sleep, so convert afresh every time.
+            let age = ProcessInfo.processInfo.systemUptime - data.timestamp
+            let sample = MotionSample(time: Date.now.addingTimeInterval(-age), g: total)
             MainActor.assumeIsolated { self?.engine?.ingest(sample) }
         }
     }
@@ -205,7 +221,8 @@ final class RideRecorder: NSObject {
                 guard let self, !Task.isCancelled else { return }
                 self.tick()
                 seconds += 1
-                if seconds % 60 == 0, let ride = self.engine?.ride(endingAt: .now) { self.onCheckpoint(ride) }
+                // Long rides take longer to write, so write them half as often.
+                if seconds % (seconds > 3600 ? 120 : 60) == 0, let ride = self.engine?.ride(endingAt: .now) { self.onCheckpoint(ride) }
             }
         }
     }
@@ -237,7 +254,8 @@ final class RideRecorder: NSObject {
 extension RideRecorder: CLLocationManagerDelegate {
     // Core Location calls back on the thread that created the manager, which is the main one.
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let fixes = locations.map {
+        // One fix from the future would make every later one look old.
+        let fixes = locations.filter { $0.timestamp.timeIntervalSinceNow < 5 }.map {
             LocationFix(time: $0.timestamp,
                         coordinate: Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude),
                         speed: $0.speed, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy)

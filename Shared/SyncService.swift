@@ -28,6 +28,7 @@ final class SyncService: NSObject {
     @ObservationIgnored private var nextIDs: [UUID]?
     /// Given to the system since launch, so an unanswered ride isn't queued over and over.
     @ObservationIgnored private var handedOver: Set<String> = []
+    @ObservationIgnored private var lastLive = Date.distantPast
     @ObservationIgnored private var assembler = Parcel.Assembler()
 
     func activate() {
@@ -52,7 +53,10 @@ final class SyncService: NSObject {
     #if os(watchOS)
     func send(live snapshot: LiveSnapshot) {
         guard isCounterpartInstalled, let session, session.isReachable,
+              // Each message wakes the phone, so every other second is enough.
+              Date.now.timeIntervalSince(lastLive) > 1.5,
               let data = try? RideStore.encoder().encode(snapshot) else { return }
+        lastLive = .now
         session.sendMessageData(data, replyHandler: nil)
     }
 

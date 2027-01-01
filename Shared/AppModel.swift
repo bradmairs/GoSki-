@@ -64,8 +64,12 @@ final class AppModel {
                 try? store.save(DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1)))
             }
         }
-        if let ride = store.recoverCheckpoint() { recordResults(of: ride) }
-        reload()
+        let recovered = store.recoverCheckpoint()
+        rides = store.summaries()
+        if let recovered {
+            recordResults(of: recovered)
+            errorMessage = "PWC Tracker closed before your last ride was saved. Everything up to then is in your logbook. If you're still riding, start a new ride."
+        }
 
         recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
         if isDemo {
@@ -99,6 +103,8 @@ final class AppModel {
     // MARK: Riding
 
     func startRide() async {
+        // Started from the phone, say, with the last ride still waiting for an answer: keep that one.
+        if pendingRide != nil { savePendingRide() }
         guard pendingRide == nil else { return }
         await recorder.start(settings: settings, fuelFraction: fuelFraction)
     }
@@ -128,11 +134,8 @@ final class AppModel {
         }
         pendingRide = nil
         discardCheckpoint()
-        reload()
+        list(ride.summary)
         recordResults(of: ride)
-        if settings.craft.tankCapacity > 0 {
-            fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
-        }
         syncRides()
         Task {
             do {
@@ -172,12 +175,15 @@ final class AppModel {
         if let id = settings.groupID, settings.isSharing(at: .now) { group.send(live, name: settings.riderName, to: id) }
     }
 
-    /// Adds to engine hours and keeps any new best lap.
+    /// Adds to engine hours, takes off fuel and keeps any new best lap.
     private func recordResults(of ride: Ride) {
         var updated = settings
         updated.service.add(ride.summary)
         if let course = ride.summary.course { updated.keep(course) }
         settings = updated
+        if settings.craft.tankCapacity > 0 {
+            fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
+        }
     }
 
     func discardPendingRide() {
@@ -211,7 +217,12 @@ final class AppModel {
 
     // MARK: Logbook
 
-    func reload() { rides = store.summaries() }
+    /// Adds or replaces one ride, without reading every file again.
+    private func list(_ summary: RideSummary) {
+        var updated = rides.filter { $0.id != summary.id }
+        updated.insert(summary, at: updated.firstIndex { $0.start < summary.start } ?? updated.endIndex)
+        rides = updated
+    }
 
     func loadRide(_ id: UUID) async -> Ride? {
         let store = store
@@ -222,7 +233,7 @@ final class AppModel {
     func update(_ ride: Ride) -> Bool {
         do {
             try store.save(ride)
-            reload()
+            list(ride.summary)
             return true
         } catch {
             errorMessage = "Couldn't save the ride: \(error.localizedDescription)"
@@ -243,8 +254,9 @@ final class AppModel {
             UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey)
         } catch {
             errorMessage = "Couldn't delete the ride: \(error.localizedDescription)"
+            return
         }
-        reload()
+        rides.removeAll { $0.id == id }
     }
 
     // MARK: Sync

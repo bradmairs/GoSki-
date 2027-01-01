@@ -305,3 +305,64 @@ final class ParcelTests: XCTestCase {
         XCTAssertNil(box.add(Data(), number: 3, of: 2, id: "a"))
     }
 }
+
+final class ReliabilityTests: XCTestCase {
+    func testInterruptedRideIsFiledExactlyOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = try RideStore(directory: folder)
+        let ride = DemoRide.make(start: t0, minutes: 5)
+        try store.saveCheckpoint(ride)
+        XCTAssertEqual(store.recoverCheckpoint()?.id, ride.id)
+        XCTAssertNil(store.recoverCheckpoint())
+
+        // Saved by the rider, but the app died before clearing the checkpoint.
+        try store.saveCheckpoint(ride)
+        XCTAssertNil(store.recoverCheckpoint())
+        XCTAssertEqual(store.summaries().count, 1)
+
+        // A half-written file must not stop the app or hide other rides.
+        try Data("{\"summ".utf8).write(to: folder.appendingPathComponent("unfinished"))
+        try Data("junk".utf8).write(to: folder.appendingPathComponent("\(UUID().uuidString).ride"))
+        XCTAssertNil(store.recoverCheckpoint())
+        XCTAssertEqual(store.summaries().count, 1)
+    }
+
+    func testGPSStaysOnWhilePaused() {
+        let engine = RideEngine(settings: RideSettings(), source: .watch, start: t0)
+        func fix(_ t: Double) { engine.ingest(LocationFix(time: t0.addingTimeInterval(t), coordinate: dock, speed: 0, course: -1, horizontalAccuracy: 5)) }
+        fix(1)
+        engine.pause(at: t0.addingTimeInterval(2))
+        fix(60)
+        XCTAssertTrue(engine.snapshot(at: t0.addingTimeInterval(61)).hasGPS)
+        XCTAssertFalse(engine.snapshot(at: t0.addingTimeInterval(80)).hasGPS)
+    }
+
+    func testRoughInputNeverBreaksARide() throws {
+        var random = SystemRandomNumberGenerator()
+        for mode in RideMode.allCases {
+            var settings = RideSettings()
+            settings.mode = mode
+            let engine = RideEngine(settings: settings, source: .watch, start: t0)
+            var time = t0
+            for i in 0..<3000 {
+                time += Double.random(in: -2...6, using: &random)
+                let place = dock.moved(metres: .random(in: 0...3000, using: &random), bearing: .random(in: 0...360, using: &random))
+                engine.ingest(LocationFix(time: time, coordinate: place, speed: .random(in: -1...90, using: &random),
+                                          course: .random(in: -1...360, using: &random), horizontalAccuracy: .random(in: -1...60, using: &random)))
+                engine.ingest(MotionSample(time: time, g: .random(in: 0...8, using: &random)))
+                engine.ingest(heartRate: .random(in: -1...230, using: &random), at: time)
+                if i % 200 == 50 { engine.pause(at: time) }
+                if i % 200 == 70 { engine.resume(at: time) }
+                if i % 500 == 0 { engine.setStartLine(at: time) }
+                _ = engine.snapshot(at: time)
+            }
+            let ride = engine.ride(endingAt: time)
+            XCTAssertLessThanOrEqual(ride.summary.topSpeed, 65)
+            XCTAssertTrue(ride.summary.distance.isFinite && ride.summary.distance >= 0)
+            XCTAssertEqual(ride.track.map(\.time), ride.track.map(\.time).sorted())
+            // Anything not a real number would make saving fail.
+            XCTAssertNoThrow(try RideStore.decoder().decode(Ride.self, from: RideStore.encoder().encode(ride)))
+        }
+    }
+}
