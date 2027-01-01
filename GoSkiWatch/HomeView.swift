@@ -213,13 +213,14 @@ struct SummaryView: View {
     @Environment(AppModel.self) private var model
     let summary: RideSummary
     @State private var ride: Ride?
+    @State private var layers: RouteLayers?
     @State private var chart: [TrackPoint] = []
     @State private var selection: TrackPoint?
 
     var body: some View {
         List {
-            if let ride, !ride.track.isEmpty {
-                RouteMap(ride: ride, maxPoints: 200, highlight: selection?.coordinate).frame(height: 130).listRowInsets(EdgeInsets())
+            if let ride, !ride.track.isEmpty, let layers {
+                RoutePreview(ride: ride, layers: layers, highlight: selection?.coordinate).frame(height: 130).listRowInsets(EdgeInsets())
                 SpeedLegend(ride: ride, units: model.settings.units)
                 if chart.count > 1 {
                     RideCharts(points: chart, start: summary.start, units: model.settings.units, selection: $selection)
@@ -231,6 +232,7 @@ struct SummaryView: View {
         .navigationTitle(summary.title)
         .task {
             ride = await model.loadRide(summary.id)
+            layers = ride.map { RouteLayers(ride: $0, maxPoints: 200) }
             chart = ride.map { Analysis.charted($0, limit: 150) } ?? []
         }
     }

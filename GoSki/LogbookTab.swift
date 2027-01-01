@@ -3,7 +3,7 @@ import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = ["detail", "charts", "graphs", "replay", "lapresults"].contains(AppModel.demoScreen)
+    @State private var path = ["detail", "charts", "graphs", "map", "replay", "lapresults"].contains(AppModel.demoScreen)
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
 
     var body: some View {
@@ -57,6 +57,7 @@ struct RideDetailView: View {
     @Environment(AppModel.self) private var model
     let id: UUID
     @State private var ride: Ride?
+    @State private var layers: RouteLayers?
     @State private var chart: [TrackPoint] = []
     @State private var runs: [SpeedRun] = []
     @State private var selection: TrackPoint?
@@ -110,14 +111,14 @@ struct RideDetailView: View {
             failed = true
             return
         }
-        let result = await Task.detached { () -> ([TrackPoint], [SpeedRun], URL?) in
+        let result = await Task.detached { () -> (RouteLayers, [TrackPoint], [SpeedRun], URL?) in
             let runs = Analysis.speedRuns(loaded.track, threshold: max(8, loaded.summary.topSpeed * 0.7))
             let day = loaded.summary.start.formatted(.iso8601.year().month().day())
             let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
             let written = (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil
-            return (Analysis.charted(loaded, limit: 400), Array(runs.prefix(5)), written ? url : nil)
+            return (RouteLayers(ride: loaded, maxPoints: 1500), Analysis.charted(loaded, limit: 400), Array(runs.prefix(5)), written ? url : nil)
         }.value
-        (chart, runs, gpx) = result
+        (layers, chart, runs, gpx) = result
         ride = loaded
         if ["charts", "graphs"].contains(AppModel.demoScreen) { selection = chart[chart.count / 3] }
     }
@@ -126,8 +127,8 @@ struct RideDetailView: View {
         let units = model.settings.units
         let summary = ride.summary
         return VStack(alignment: .leading, spacing: 20) {
-            if !ride.track.isEmpty, AppModel.demoScreen != "graphs" {
-                RouteMap(ride: ride, maxPoints: 1500, highlight: selection?.coordinate)
+            if !ride.track.isEmpty, let layers, AppModel.demoScreen != "graphs" {
+                RoutePreview(ride: ride, layers: layers, highlight: selection?.coordinate)
                     .frame(height: AppModel.demoScreen == "charts" ? 200 : 320)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                 SpeedLegend(ride: ride, units: units)

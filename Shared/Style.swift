@@ -14,23 +14,17 @@ extension Coordinate {
     var location: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
 
-/// The route coloured by speed, with jumps and waypoints.
-struct RouteMap: View {
-    private let sections: [(bucket: Int, points: [CLLocationCoordinate2D])]
-    private let start: CLLocationCoordinate2D?
-    private let fastest: CLLocationCoordinate2D?
-    private let highlight: CLLocationCoordinate2D?
-    private let jumps: [Jump]
-    #if os(watchOS)
-    private let markerSize: CGFloat = 12
-    #else
-    private let markerSize: CGFloat = 20
-    #endif
-    private let waypoints: [Waypoint]
+/// Everything drawn for a ride's route. Worked out once, as a long ride has thousands of points.
+struct RouteLayers: Sendable {
+    let sections: [(bucket: Int, points: [CLLocationCoordinate2D])]
+    let start: CLLocationCoordinate2D?
+    let fastest: CLLocationCoordinate2D?
+    let jumps: [CLLocationCoordinate2D]
+    let waypoints: [Waypoint]
+    /// The whole route with a margin. Left to itself the watch's map can open far too zoomed out.
+    let area: MKMapRect
 
-    /// `highlight` is the moment picked on the charts.
-    init(ride: Ride, maxPoints: Int, highlight: Coordinate? = nil) {
-        self.highlight = highlight?.location
+    init(ride: Ride, maxPoints: Int) {
         fastest = ride.track.max { $0.speed < $1.speed }?.coordinate.location
         let track = Analysis.thinned(ride.track, limit: maxPoints)
         sections = Analysis.colouredSections(track, buckets: Style.speeds.count).map { ($0.bucket, $0.points.map(\.location)) }
@@ -39,43 +33,61 @@ struct RouteMap: View {
         // They would hide the route on a map this small.
         jumps = []
         #else
-        jumps = ride.summary.jumps
+        jumps = ride.summary.jumps.compactMap { $0.coordinate?.location }
         #endif
         waypoints = ride.summary.waypoints
+        let route = track.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate.location), size: MKMapSize())) }
+        // At least 200 m across, for a ride that barely moved.
+        let smallest = 200 * MKMapPointsPerMeterAtLatitude(track.first?.coordinate.latitude ?? 0)
+        let (width, height) = (max(smallest, route.width * 1.25), max(smallest, route.height * 1.25))
+        area = route.isNull ? .world : MKMapRect(x: route.midX - width / 2, y: route.midY - height / 2, width: width, height: height)
+    }
+}
+
+/// The route coloured by speed, with jumps and waypoints.
+struct RouteContent: MapContent {
+    let layers: RouteLayers
+    /// The moment picked on the graphs or the map.
+    var highlight: Coordinate?
+    #if os(watchOS)
+    private let markerSize: CGFloat = 12
+    #else
+    private let markerSize: CGFloat = 20
+    #endif
+
+    init(layers: RouteLayers, highlight: Coordinate?) {
+        self.layers = layers
+        self.highlight = highlight
     }
 
-    var body: some View {
-        Map {
-            ForEach(sections.indices, id: \.self) { i in
-                MapPolyline(coordinates: sections[i].points)
-                    .stroke(Style.speeds[sections[i].bucket], style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+    var body: some MapContent {
+        ForEach(layers.sections.indices, id: \.self) { i in
+            MapPolyline(coordinates: layers.sections[i].points)
+                .stroke(Style.speeds[layers.sections[i].bucket], style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        }
+        if let start = layers.start {
+            Annotation("", coordinate: start) {
+                Image(systemName: "flag.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, .green).accessibilityLabel("Launch")
             }
-            if let start {
-                Annotation("", coordinate: start) {
-                    Image(systemName: "flag.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, .green).accessibilityLabel("Launch")
-                }
+        }
+        if let fastest = layers.fastest {
+            Annotation("", coordinate: fastest) {
+                Image(systemName: "bolt.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, Style.danger).accessibilityLabel("Fastest point")
             }
-            if let fastest {
-                Annotation("", coordinate: fastest) {
-                    Image(systemName: "bolt.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, Style.danger).accessibilityLabel("Fastest point")
-                }
+        }
+        ForEach(layers.jumps.indices, id: \.self) { i in
+            Annotation("", coordinate: layers.jumps[i]) {
+                Image(systemName: "arrow.up.circle.fill").font(.system(size: markerSize * 0.7))
+                    .foregroundStyle(.white, .purple)
+                    .accessibilityLabel("Jump")
             }
-            if let highlight {
-                Annotation("", coordinate: highlight) {
-                    Circle().fill(.white).stroke(Style.deep, lineWidth: 3).frame(width: markerSize, height: markerSize).accessibilityHidden(true)
-                }
-            }
-            ForEach(jumps.indices, id: \.self) { i in
-                if let place = jumps[i].coordinate {
-                    Annotation("", coordinate: place.location) {
-                        Image(systemName: "arrow.up.circle.fill").font(.system(size: markerSize * 0.7))
-                            .foregroundStyle(.white, .purple)
-                            .accessibilityLabel("Jump")
-                    }
-                }
-            }
-            ForEach(waypoints) { waypoint in
-                Marker(waypoint.name, systemImage: "lifepreserver", coordinate: waypoint.coordinate.location).tint(Style.danger)
+        }
+        ForEach(layers.waypoints) { waypoint in
+            Marker(waypoint.name, systemImage: "lifepreserver", coordinate: waypoint.coordinate.location).tint(Style.danger)
+        }
+        if let highlight {
+            Annotation("", coordinate: highlight.location) {
+                Circle().fill(.white).stroke(Style.deep, lineWidth: 3).frame(width: markerSize, height: markerSize).accessibilityHidden(true)
             }
         }
     }

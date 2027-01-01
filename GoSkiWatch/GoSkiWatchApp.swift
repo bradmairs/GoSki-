@@ -49,7 +49,7 @@ struct RootView: View {
                 RideView()
             } else if AppModel.demoScreen == "logbook" {
                 NavigationStack { LogbookView() }
-            } else if AppModel.demoScreen == "summary", let ride = model.rides.first(where: { $0.laps == nil }) {
+            } else if ["summary", "map"].contains(AppModel.demoScreen), let ride = model.rides.first(where: { $0.laps == nil }) {
                 NavigationStack { SummaryView(summary: ride) }
             } else if AppModel.demoScreen == "charts", let ride = model.rides.first(where: { $0.laps == nil }) {
                 NavigationStack { ChartsDemo(summary: ride) }
