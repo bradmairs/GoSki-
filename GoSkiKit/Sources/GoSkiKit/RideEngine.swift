@@ -101,9 +101,11 @@ public final class RideEngine {
             step = min(step, (speed + previous.speed) / 2 * dt * 1.1 + 0.5)
         }
 
-        let course = Analysis.course(fix.course >= 0 ? fix.course : nil, from: previous, to: fix.coordinate, speed: speed)
         // Rounded well below what GPS can tell, which makes ride files about a fifth smaller.
-        let point = TrackPoint(time: fix.time, coordinate: fix.coordinate.rounded, speed: speed.rounded(places: 2), course: course?.rounded(places: 1),
+        speed = speed.rounded(places: 2)
+        let place = fix.coordinate.rounded
+        let course = Analysis.course(fix.course >= 0 ? fix.course : nil, from: previous, to: place, speed: speed)
+        let point = TrackPoint(time: fix.time, coordinate: place, speed: speed, course: course?.rounded(places: 1),
                                heartRate: currentHeartRate(at: fix.time), segment: segment)
         track.append(point)
         previous = point

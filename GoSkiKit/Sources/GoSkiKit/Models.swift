@@ -165,7 +165,11 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     public static let currentTurnRule = 2
     public var needsRecount: Bool { (turnRule ?? 1) < Self.currentTurnRule }
 
-    public var averageMovingSpeed: Double { movingDuration > 0 ? distance / movingDuration : 0 }
+    /// Never above the top speed, as it could be on a ride of a few seconds with poor GPS.
+    public var averageMovingSpeed: Double {
+        let average = movingDuration > 0 ? distance / movingDuration : 0
+        return topSpeed > 0 ? min(average, topSpeed) : average
+    }
     public var longestJump: Jump? { jumps.max { $0.airtime < $1.airtime } }
     public var hardestTurn: Turn? { turns.max { $0.peakLateralG < $1.peakLateralG } }
     public var donuts: Int { turns.filter(\.isDonut).count }
