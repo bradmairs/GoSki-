@@ -157,6 +157,12 @@ struct SettingsView: View {
             Toggle("Sunset alert", isOn: $model.settings.sunsetAlert)
             Toggle("Jump haptics", isOn: $model.settings.jumpHaptics)
             Toggle("Water Lock on start", isOn: $model.settings.autoWaterLock)
+            if let report = UserDefaults.standard.string(forKey: RideRecorder.waterLockReportKey) {
+                VStack(alignment: .leading) {
+                    Text("Last Water Lock")
+                    Text(report).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
         }
         .navigationTitle("Settings")
     }

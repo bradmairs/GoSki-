@@ -39,8 +39,11 @@ final class RideRecorder: NSObject {
     /// Shows the finish screen: unlocking the watch mid-ride nearly always means the ride is over.
     var showsFinish = false
     /// Water Lock only works with the app on screen and the workout running, so a request waits until both are true.
-    @ObservationIgnored private var wantsWaterLock = false
-    @ObservationIgnored private var isWaterLocked = false
+    @ObservationIgnored private var waterLock = WaterLockKeeper()
+    private(set) var waterLockProblem: String?
+    /// The number on screen just before a ride starts.
+    private(set) var countdown: Int?
+    @ObservationIgnored private var isCountdownSkipped = false
     #endif
 
     init(health: HealthService) {
@@ -93,18 +96,26 @@ final class RideRecorder: NSObject {
 
         await health.requestAuthorization()
         #if os(watchOS)
+        defer { countdown = nil }
+        // The sensors warm up during the countdown; the ride starts when it ends.
+        health.prepareSession()
+        location.startUpdatingLocation()
+        await countDown()
+        let begin = Date.now
         do {
-            try await health.startSession(at: .now)
+            try await health.startSession(at: begin)
         } catch {
+            location.stopUpdatingLocation()
             // Without a workout session watchOS would suspend the app mid-ride.
             errorMessage = "Couldn't start the workout: \(error.localizedDescription)"
             return
         }
         #else
+        let begin = Date.now
         UIApplication.shared.isIdleTimerDisabled = true
         #endif
 
-        let engine = RideEngine(settings: settings, source: source, start: .now, fuelFraction: fuelFraction)
+        let engine = RideEngine(settings: settings, source: source, start: begin, fuelFraction: fuelFraction)
         self.engine = engine
         phase = .recording
         snapshot = engine.snapshot(at: .now)
@@ -123,32 +134,69 @@ final class RideRecorder: NSObject {
         #if os(watchOS)
         WKInterfaceDevice.current().play(.start)
         showsFinish = false
-        isWaterLocked = false
-        wantsWaterLock = settings.autoWaterLock
+        waterLockProblem = nil
+        waterLock.cancel()
+        if settings.autoWaterLock { waterLock.request(at: .now) }
         #endif
     }
 
     #if os(watchOS)
     func lockScreen() {
         showsFinish = false
-        wantsWaterLock = true
+        waterLockProblem = nil
+        waterLock.request(at: .now)
         updateWaterLock()
     }
 
     private func updateWaterLock() {
         let device = WKInterfaceDevice.current()
-        let isLocked = device.isWaterLockEnabled
-        if isLocked {
-            wantsWaterLock = false
+        let isOnScreen = WKApplication.shared().applicationState == .active
+        let blocker: WaterLockKeeper.Blocker? = if !health.isSessionRunning { .workoutNotRunning }
+            else if !isOnScreen { .notOnScreen }
+            else if errorMessage != nil { .messageShowing }
+            else { nil }
+        switch waterLock.update(at: .now, isLocked: device.isWaterLockEnabled, blocker: blocker) {
+        case .none: break
+        case .askForLock: device.enableWaterLock()
+        case .unlocked: showsFinish = true
+        case .locked(let seconds, let tries):
             showsFinish = false
-        } else if isWaterLocked {
-            // There's no way to be told; only to notice.
-            showsFinish = true
-        } else if wantsWaterLock, errorMessage == nil, health.isSessionRunning, WKApplication.shared().applicationState == .active {
-            device.enableWaterLock()
+            waterLockProblem = nil
+            report("Came on after \(Int(seconds.rounded())) s, asked \(tries)×")
+        case .failed(let tries, let blocker, let drops):
+            let reason = blocker?.rawValue ?? (drops > 0 ? "the watch dropped it \(drops)×" : "the watch ignored \(tries) requests")
+            let problem = "Water Lock is off: \(reason)"
+            waterLockProblem = problem
+            // Long enough to read, without covering the ride for good.
+            Task {
+                try? await Task.sleep(for: .seconds(20))
+                if waterLockProblem == problem { waterLockProblem = nil }
+            }
+            report("Didn't come on: \(reason). Asked \(tries)×. Workout \(health.sessionStateName), water rating \(device.waterResistanceRating.rawValue), \(device.model) \(device.systemVersion)")
         }
-        isWaterLocked = isLocked
     }
+
+    /// Kept for the watch's Settings page, as there's no seeing what happened out on the water.
+    private func report(_ text: String) {
+        UserDefaults.standard.set("\(Date.now.formatted(date: .abbreviated, time: .shortened)): \(text)", forKey: Self.waterLockReportKey)
+    }
+
+    static let waterLockReportKey = "waterLockReport"
+
+    /// 3, 2, 1, with a tap on the wrist for each. Skipped with the wrist down, when watchOS could suspend the app before the workout starts.
+    private func countDown() async {
+        isCountdownSkipped = false
+        for number in [3, 2, 1] {
+            guard !isCountdownSkipped, WKApplication.shared().applicationState != .background else { break }
+            countdown = number
+            WKInterfaceDevice.current().play(.directionUp)
+            for _ in 0..<10 where !isCountdownSkipped { try? await Task.sleep(for: .seconds(0.1)) }
+        }
+    }
+
+    func skipCountdown() { isCountdownSkipped = true }
+
+    func showCountdownDemo() { countdown = 3 }
     #endif
 
     /// `tellsHealth` is false when the workout changed first: pausing a paused workout is an error.
@@ -216,7 +264,8 @@ final class RideRecorder: NSObject {
         alert = nil
         #if os(watchOS)
         showsFinish = false
-        wantsWaterLock = false
+        waterLockProblem = nil
+        waterLock.cancel()
         WKInterfaceDevice.current().play(.stop)
         #else
         UIApplication.shared.isIdleTimerDisabled = false

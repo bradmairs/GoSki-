@@ -32,6 +32,12 @@ struct RideView: View {
                     .frame(maxWidth: .infinity)
                     .background(alert.isWarning ? Style.danger : .purple, in: RoundedRectangle(cornerRadius: 12))
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if let problem = model.recorder.waterLockProblem {
+                Button { model.recorder.lockScreen() } label: {
+                    Text("\(problem). Tap to try again.").font(.caption2.bold()).multilineTextAlignment(.center)
+                        .padding(8).frame(maxWidth: .infinity).background(.blue, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
             }
         }
         .animation(.default, value: model.recorder.alert)

@@ -45,6 +45,8 @@ struct RootView: View {
         Group {
             if let ride = model.pendingRide {
                 FinishView(summary: ride.summary)
+            } else if let number = recorder.countdown {
+                CountdownView(number: number)
             } else if recorder.isActive {
                 RideView()
             } else if AppModel.demoScreen == "logbook" {
@@ -79,6 +81,35 @@ struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+}
+
+/// Like Apple's own workouts. A tap starts the ride at once.
+private struct CountdownView: View {
+    @Environment(AppModel.self) private var model
+    let number: Int
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.15), lineWidth: 12)
+            Circle().trim(from: 0, to: Double(number) / 3)
+                .stroke(Style.brand, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 0.9), value: number)
+            Text("\(number)")
+                .font(.system(size: 92, weight: .black, design: .rounded))
+                .contentTransition(.numericText(countsDown: true))
+                .animation(.snappy, value: number)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { model.recorder.skipCountdown() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Starting in \(number)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Starts now")
+        .accessibilityAction { model.recorder.skipCountdown() }
     }
 }
 

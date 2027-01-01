@@ -107,6 +107,7 @@ final class AppModel {
                 if Self.demoScreen == "groupride" { recorder.showDemo(settings: settings) }
                 group.showDemo(around: recorder.snapshot.position ?? launch)
             #if os(watchOS)
+            case "countdown": recorder.showCountdownDemo()
             case "finishride":
                 recorder.showDemo(settings: settings)
                 recorder.showsFinish = true

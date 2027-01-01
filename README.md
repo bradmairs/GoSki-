@@ -30,6 +30,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Slow zones: circles on the map with their own limit; the watch buzzes every few seconds while you're over it
 - Lap racing: set a start line as you cross it, then see each lap live against your best
 - Tow: counts wakeboard and tube runs automatically, with time and speed
+- A 3, 2, 1 countdown starts each ride on the watch; tap to skip it
 - Water Lock comes on by itself when a ride starts on the watch. To finish: hold the Digital Crown to unlock, then hold **Hold to finish**; the ride saves itself 15 seconds later
 - Tap a ride's map to open it full screen: pan, zoom, switch to satellite, and tap the route or drag the slider for speed, heart rate, distance and time at any spot
 - Several jet skis: pick one at the start of a ride; each has its own fuel, engine hours and service log, and a ride can be moved to another ski later

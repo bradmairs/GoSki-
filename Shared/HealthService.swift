@@ -73,12 +73,24 @@ final class HealthService: NSObject {
     }
 
     #if os(watchOS)
-    func startSession(at date: Date) async throws {
+    /// Wakes the heart-rate sensor ahead of a ride. Nothing is recorded yet.
+    func prepareSession() {
+        session = try? makeSession()
+        session?.prepare()
+    }
+
+    private func makeSession() throws -> HKWorkoutSession {
         let session = try HKWorkoutSession(healthStore: store, configuration: Self.configuration)
+        session.delegate = self
+        return session
+    }
+
+    func startSession(at date: Date) async throws {
+        let session: HKWorkoutSession
+        if let prepared = self.session, [.notStarted, .prepared].contains(prepared.state) { session = prepared } else { session = try makeSession() }
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: Self.configuration)
         builder.delegate = self
-        session.delegate = self
         self.session = session
         self.builder = builder
         session.startActivity(with: date)
@@ -92,6 +104,18 @@ final class HealthService: NSObject {
 
     func pause() { session?.pause() }
     func resume() { session?.resume() }
+
+    var sessionStateName: String {
+        switch session?.state {
+        case .running: "running"
+        case .paused: "paused"
+        case .prepared: "prepared"
+        case .notStarted: "not started"
+        case .stopped: "stopped"
+        case .ended: "ended"
+        default: "missing"
+        }
+    }
 
     var isSessionRunning: Bool { session?.state == .running || session?.state == .paused }
 
