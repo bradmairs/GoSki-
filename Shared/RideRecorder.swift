@@ -76,7 +76,7 @@ final class RideRecorder: NSObject {
         if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() }
     }
 
-    func start(settings: RideSettings, fuelFraction: Double) async {
+    func start(settings: RideSettings, fuelFraction: Double, carryingOn earlier: Ride? = nil) async {
         guard phase == .idle, !isStarting else { return }
         isStarting = true
         defer { isStarting = false }
@@ -115,7 +115,8 @@ final class RideRecorder: NSObject {
         UIApplication.shared.isIdleTimerDisabled = true
         #endif
 
-        let engine = RideEngine(settings: settings, source: source, start: begin, fuelFraction: fuelFraction)
+        let engine = earlier.map { RideEngine(carryingOn: $0, settings: settings, at: begin, fuelFraction: fuelFraction) }
+            ?? RideEngine(settings: settings, source: source, start: begin, fuelFraction: fuelFraction)
         self.engine = engine
         phase = .recording
         snapshot = engine.snapshot(at: .now)

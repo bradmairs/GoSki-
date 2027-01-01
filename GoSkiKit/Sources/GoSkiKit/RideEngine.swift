@@ -40,6 +40,9 @@ public final class RideEngine {
     private var heartRateSeconds = 0.0
 
     private let startingFuel: Double
+    /// When this engine took over. Later than the ride's start if it's carrying one on.
+    private let began: Date
+    private let earlierEnergy: Double
     private var alerts: [RideAlert] = []
     private var raised: Set<RideAlert> = []
 
@@ -56,6 +59,38 @@ public final class RideEngine {
         segmentStart = start
         live.fuelRemaining = startingFuel
         live.fuelFraction = fuelFraction
+        began = start
+        earlierEnergy = 0
+    }
+
+    /// Carries on a ride that was cut short. `fuelFraction` is what's in the tank now.
+    /// The result is a new ride that replaces the first part, which stays safe until then.
+    public init(carryingOn ride: Ride, settings: RideSettings, at time: Date, fuelFraction: Double = 1) {
+        var settings = settings
+        settings.skiID = settings.skiID(of: ride.summary)
+        settings.mode = ride.summary.mode ?? .free
+        if let course = ride.summary.course {
+            settings.keep(course)
+        }
+        self.settings = settings
+        launchTimer = LaunchTimer(targets: settings.launchTargets)
+        lapTimer = LapTimer(course: settings.mode == .laps ? settings.course : nil, laps: ride.summary.laps ?? [])
+        startingFuel = settings.craft.tankCapacity * min(1, max(0, fuelFraction)) + ride.summary.fuelUsed
+        summary = ride.summary
+        summary.id = UUID()
+        summary.replaces = (ride.summary.replaces ?? []) + [ride.id]
+        summary.skiID = settings.skiID
+        track = ride.track
+        segment = (ride.track.last?.segment ?? -1) + 1
+        accumulated = ride.summary.activeDuration
+        segmentStart = time
+        began = time
+        earlierEnergy = ride.summary.activeEnergy ?? 0
+        heartRateSeconds = ride.summary.zoneSeconds.reduce(0, +)
+        heartRateWeighted = (ride.summary.averageHeartRate ?? 0) * heartRateSeconds
+        live.mode = settings.mode
+        live.launchPoint = ride.track.first?.coordinate
+        live.activeEnergy = ride.summary.activeEnergy
     }
 
     public var isPaused: Bool { segmentStart == nil }
@@ -64,7 +99,7 @@ public final class RideEngine {
 
     public func ingest(_ fix: LocationFix) {
         guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= Self.maxAccuracy,
-              fix.time >= summary.start.addingTimeInterval(-2),
+              fix.time >= began.addingTimeInterval(-2),
               fix.time > (previous?.time ?? .distantPast) else { return }
 
         if isPaused {
@@ -162,7 +197,7 @@ public final class RideEngine {
         let speed = previous?.speed ?? 0
 
         heldG.ingest(sample)
-        if heldG.highest > 0 { summary.heldG = heldG.highest }
+        if heldG.highest > 0 { summary.heldG = max(summary.heldG ?? 0, heldG.highest) }
         // The hardest split-second hit, kept with the ride.
         recentG = recentG.suffix(2) + [sample.g]
         if recentG.count == 3 { summary.maxG = max(summary.maxG, recentG.reduce(0, +) / 3) }
@@ -196,7 +231,7 @@ public final class RideEngine {
     }
 
     public func update(activeEnergy kilocalories: Double) {
-        summary.activeEnergy = kilocalories
+        summary.activeEnergy = earlierEnergy + kilocalories
     }
 
     public func pause(at time: Date) {

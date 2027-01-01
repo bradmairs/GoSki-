@@ -23,15 +23,28 @@ final class AppModel {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
     }
 
-    /// Fuel in each ski's tank, 0...1, by ski ID. Full if not listed.
-    private var fuel: [String: Double] {
-        didSet { if !Self.isDemo { UserDefaults.standard.set(fuel, forKey: "fuelBySki") } }
+    private var fuel: FuelTanks {
+        didSet {
+            guard !Self.isDemo else { return }
+            UserDefaults.standard.set(fuel.levels, forKey: "fuelBySki")
+            UserDefaults.standard.set(fuel.setAt, forKey: "fuelSetAt")
+        }
+    }
+
+    /// A ride cut short by a crash, which the rider may want to carry on.
+    private var interruptedID: UUID? {
+        didSet { if !Self.isDemo { UserDefaults.standard.set(interruptedID?.uuidString, forKey: "interruptedRide") } }
+    }
+
+    /// Only for a while: later, it's another outing.
+    var interruptedRide: RideSummary? {
+        rides.first { $0.id == interruptedID && Date.now.timeIntervalSince($0.end) < 2 * 3600 }
     }
 
     /// Fuel in the chosen ski before the next ride.
     var fuelFraction: Double {
-        get { fuel[settings.ski.id.uuidString] ?? 1 }
-        set { fuel[settings.ski.id.uuidString] = newValue }
+        get { fuel.level(of: settings.ski.id) }
+        set { fuel.set(newValue, for: settings.ski.id, at: .now) }
     }
 
     let recorder: RideRecorder
@@ -50,8 +63,10 @@ final class AppModel {
         let defaults = UserDefaults.standard
         settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
         // Before there was a choice of ski there was one fuel level.
-        fuel = defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
-            ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1]
+        fuel = FuelTanks(levels: defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
+                            ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1],
+                         setAt: defaults.dictionary(forKey: "fuelSetAt") as? [String: Date] ?? [:])
+        interruptedID = defaults.string(forKey: "interruptedRide").flatMap(UUID.init)
         let health = HealthService()
         self.health = health
         recorder = RideRecorder(health: health)
@@ -87,8 +102,11 @@ final class AppModel {
         rides = store.summaries()
         if let recovered {
             recordResults(of: recovered)
-            errorMessage = "PWC Tracker closed before your last ride was saved. Everything up to then is in your logbook. If you're still riding, start a new ride."
+            interruptedID = recovered.id
+            errorMessage = "PWC Tracker closed mid-ride. Your ride up to then is saved. Still riding? Tap Carry on last ride."
         }
+        // Left over if the app closed in the middle of saving a ride that was carried on.
+        rides.flatMap { $0.replaces ?? [] }.forEach(retire)
 
         recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
         if isDemo {
@@ -133,6 +151,17 @@ final class AppModel {
         if pendingRide != nil { savePendingRide() }
         guard pendingRide == nil else { return }
         await recorder.start(settings: settings, fuelFraction: fuelFraction)
+        if recorder.isActive { interruptedID = nil }
+    }
+
+    /// Goes on with the ride a crash cut short. Its first part stays in the logbook until the whole ride is saved.
+    func carryOnRide() async {
+        guard pendingRide == nil, let part = interruptedRide else { return }
+        guard let ride = await loadRide(part.id) else {
+            errorMessage = "That ride couldn't be opened. It's still in your logbook. Start a new ride instead."
+            return
+        }
+        await recorder.start(settings: settings, fuelFraction: fuel.level(of: settings.skiID(of: part)), carryingOn: ride)
     }
 
     func endRide() {
@@ -181,6 +210,7 @@ final class AppModel {
             return
         }
         pendingRide = nil
+        interruptedID = nil
         discardCheckpoint()
         list(ride.summary)
         recordResults(of: ride)
@@ -223,15 +253,40 @@ final class AppModel {
         if let id = settings.groupID, settings.isSharing(at: .now) { group.send(live, name: settings.riderName, to: id) }
     }
 
-    /// Adds to engine hours, takes off fuel and keeps any new best lap.
+    /// Adds to engine hours, takes off fuel and keeps any new best lap. What the first part of a ride
+    /// that was carried on already added isn't added again.
     private func recordResults(of ride: Ride) {
+        let replaced = ride.summary.replaces ?? []
+        let part = rides.filter { replaced.contains($0.id) }.max { $0.activeDuration < $1.activeDuration }
         var updated = settings
-        updated.countHours(of: ride.summary)
+        if let part { updated.countHours(of: ride.summary, carryingOn: part) } else { updated.countHours(of: ride.summary) }
         if let course = ride.summary.course { updated.keep(course) }
+        // If this puts the first part on another ski, its fuel follows it there.
         settings = updated
-        let ski = settings[ski: settings.skiID(of: ride.summary)]
-        if ski.craft.tankCapacity > 0 {
-            fuel[ski.id.uuidString] = max(0, (fuel[ski.id.uuidString] ?? 1) - ride.summary.fuelUsed / ski.craft.tankCapacity)
+        fuel.use(ride.summary.fuelUsed - (part?.fuelUsed ?? 0), from: settings[ski: settings.skiID(of: ride.summary)])
+        replaced.forEach(retire)
+    }
+
+    /// Removes the first part of a ride that was carried on, now that the whole ride is saved.
+    private func retire(_ id: UUID) {
+        rememberDeleted(id)
+        guard rides.contains(where: { $0.id == id }) else { return }
+        try? store.delete(id)
+        rides.removeAll { $0.id == id }
+    }
+
+    /// Rides moved to another ski, here or on the other device, take their fuel along.
+    /// Each device keeps its own fuel levels, for the rides it recorded.
+    private func moveFuel(from old: RideSettings) {
+        guard old.rideSkis != settings.rideSkis else { return }
+        #if os(watchOS)
+        let here = RideSummary.Source.watch
+        #else
+        let here = RideSummary.Source.phone
+        #endif
+        for ride in rides where ride.source == here {
+            let (before, after) = (old.skiID(of: ride), settings.skiID(of: ride))
+            if before != after { fuel.move(ride, from: settings[ski: before], to: settings[ski: after]) }
         }
     }
 
@@ -330,11 +385,16 @@ final class AppModel {
         rides.contains { $0.id.uuidString == id } || (UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []).contains(id)
     }
 
+    /// So that the other device doesn't send it again.
+    private func rememberDeleted(_ id: UUID) {
+        let deleted = UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []
+        if !Self.isDemo, !deleted.contains(id.uuidString) { UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey) }
+    }
+
     func delete(_ id: UUID) {
         do {
             try store.delete(id)
-            let deleted = UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []
-            UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey)
+            rememberDeleted(id)
         } catch {
             errorMessage = "Couldn't delete the ride: \(error.localizedDescription)"
             return
@@ -384,7 +444,15 @@ final class AppModel {
             if self.hasRide(ride.id.uuidString) { return true }
             var ride = ride
             ride.recountTurns()
-            return self.update(ride)
+            // Keep what was written here on the first part of a ride that was carried on.
+            let replaced = ride.summary.replaces ?? []
+            if let part = self.rides.first(where: { replaced.contains($0.id) }) {
+                ride.summary.title = part.title
+                ride.summary.notes = part.notes
+            }
+            guard self.update(ride) else { return false }
+            replaced.forEach(self.retire)
+            return true
         }
         sync.hasRide = { [weak self] in self?.hasRide($0) ?? false }
         sync.onLive = { [weak self] live in
@@ -402,6 +470,7 @@ final class AppModel {
     }
 
     private func settingsChanged(from old: RideSettings) {
+        moveFuel(from: old)
         // Turned off, or moved to another group, here or on the other device.
         if old.groupID != nil, old.isSharing(at: .now), old.groupID != settings.groupID || !settings.isSharing(at: .now) {
             Task { await group.stopSharing() }

@@ -162,6 +162,8 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     /// The course ridden, with its best lap as of this ride.
     public var course: Course?
     public var towRuns: [TowRun]?
+    /// Earlier parts of this ride, filed when the app closed unexpectedly. This ride holds all of them, so they go once it's saved.
+    public var replaces: [UUID]?
 
     public static let currentTurnRule = 2
     public var needsRecount: Bool { (turnRule ?? 1) < Self.currentTurnRule }

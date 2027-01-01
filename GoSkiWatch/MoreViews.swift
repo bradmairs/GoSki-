@@ -3,11 +3,14 @@ import SwiftUI
 
 struct RecordsView: View {
     @Environment(AppModel.self) private var model
+    @State private var skiID: UUID?
 
     var body: some View {
         let units = model.settings.units
-        let bests = PersonalBests(model.rides, units: units)
+        let rides = model.rides(on: skiID)
+        let bests = PersonalBests(rides, units: units)
         List {
+            SkiFilter(skiID: $skiID)
             if bests.rideCount > 0 {
                 LabeledContent("Rides", value: "\(bests.rideCount)")
                 LabeledContent("Total", value: units.distanceText(bests.totalDistance))
@@ -19,6 +22,7 @@ struct RecordsView: View {
                 if let ride = bests.longestRide { LabeledContent("Longest", value: units.distanceText(ride.distance)) }
                 if let jump = bests.longestJump?.longestJump { LabeledContent("Best air", value: String(format: "%.1f s", jump.airtime)) }
                 if let turn = bests.hardestTurn?.hardestTurn { LabeledContent("Hardest turn", value: String(format: "%.1f g", turn.peakLateralG)) }
+                Section("Seasons") { SeasonRows(rides: rides) }
             }
         }
         .overlay {

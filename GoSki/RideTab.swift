@@ -32,8 +32,17 @@ private struct StartView: View {
     @State private var isStarting = false
 
     var body: some View {
+        GeometryReader { page in
+            content(topInset: page.safeAreaInsets.top)
+        }
+        // The header has the name.
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func content(topInset: CGFloat) -> some View {
         @Bindable var model = model
-        ScrollView {
+        return ScrollView {
+            RideHeader(topInset: topInset)
             VStack(spacing: 16) {
                 hero
                 if model.settings.ski.service.status(at: .now) != .fine {
@@ -62,8 +71,10 @@ private struct StartView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            .padding()
+            .padding([.horizontal, .bottom])
+            .padding(.top, 8)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .disabled(isStarting)
     }
 
@@ -77,6 +88,15 @@ private struct StartView: View {
                 Text("Ready to ride?").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
             }
             Spacer(minLength: 30)
+            if let ride = model.interruptedRide, ride.source == .phone {
+                Button {
+                    run { await model.carryOnRide() }
+                } label: {
+                    Label("Carry on last ride (\(Format.duration(ride.activeDuration)) so far)", systemImage: "arrow.clockwise")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(BrandButtonStyle())
+            }
             SkiPicker().tint(.white)
             ModePicker()
             Button {

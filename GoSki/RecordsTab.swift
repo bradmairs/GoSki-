@@ -4,9 +4,12 @@ import SwiftUI
 struct RecordsTab: View {
     @Environment(AppModel.self) private var model
 
+    @State private var skiID: UUID?
+
     var body: some View {
         let units = model.settings.units
-        let bests = PersonalBests(model.rides, units: units)
+        let rides = model.rides(on: skiID)
+        let bests = PersonalBests(rides, units: units)
         NavigationStack {
             List {
                 Group {
@@ -17,6 +20,7 @@ struct RecordsTab: View {
                             LabeledContent("Time on the water", value: Format.duration(bests.totalDuration))
                             LabeledContent("Jumps", value: "\(bests.totalJumps)")
                         }
+                        Section("Seasons") { SeasonRows(rides: rides) }
                         Section("Personal bests") {
                             record("Top speed", "gauge.with.needle", bests.topSpeed) { units.speedText($0.topSpeed) }
                             record("Fastest 10 seconds", "stopwatch", bests.bestTenSeconds) { units.speedText($0.bestTenSeconds) }
@@ -39,6 +43,7 @@ struct RecordsTab: View {
             .scrollContentBackground(.hidden)
             .background(OceanBackground())
             .navigationTitle("Records")
+            .toolbar { SkiFilter(skiID: $skiID) }
             .navigationDestination(for: UUID.self) { RideDetailView(id: $0) }
         }
     }

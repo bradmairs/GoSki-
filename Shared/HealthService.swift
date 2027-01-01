@@ -60,7 +60,8 @@ final class HealthService: NSObject {
     }
 
     private func addRoute(_ ride: Ride, to workout: HKWorkout) async throws {
-        let locations = ride.track.map {
+        // A ride carried on after a crash also has the part before this workout, which Health already holds.
+        let locations = ride.track.filter { $0.time >= workout.startDate }.map {
             CLLocation(coordinate: CLLocationCoordinate2D(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude),
                        altitude: 0, horizontalAccuracy: 10, verticalAccuracy: -1,
                        course: $0.course ?? -1, speed: $0.speed, timestamp: $0.time)

@@ -104,6 +104,14 @@ extension RideSettings {
         self[ski: skiID(of: ride)].service.add(ride)
     }
 
+    /// Adds only what a ride carried on after a crash has gained since its first part, whose hours are already counted.
+    public mutating func countHours(of ride: RideSummary, carryingOn part: RideSummary) {
+        move(part, to: skiID(of: ride))
+        var gained = ride
+        gained.activeDuration = max(0, ride.activeDuration - part.activeDuration)
+        countHours(of: gained)
+    }
+
     /// Moves a saved ride, and its engine hours, to another ski.
     public mutating func move(_ ride: RideSummary, to id: UUID) {
         let old = skiID(of: ride)
