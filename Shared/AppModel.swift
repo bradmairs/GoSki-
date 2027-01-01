@@ -63,8 +63,18 @@ final class AppModel {
     /// With `-demo`, `-screen <name>` opens straight to that screen.
     static let demoScreen = ProcessInfo.processInfo.arguments.contains("-demo") ? UserDefaults.standard.string(forKey: "screen") : nil
 
+    /// Whether this app was here before this launch, rather than just installed.
+    @ObservationIgnored let hasBeenUsed: Bool
+
+    /// Riding, or with something to ask the rider about a ride.
+    var isBusy: Bool {
+        recorder.isActive || recorder.rescue.isShowing || recorder.errorMessage != nil || pendingRide != nil || watchLive != nil
+            || interrupted != nil || errorMessage != nil
+    }
+
     private init() {
         let defaults = UserDefaults.standard
+        let hadSettings = defaults.data(forKey: "settings") != nil
         settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
         // Before there was a choice of ski there was one fuel level.
         fuel = FuelTanks(levels: defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
@@ -107,7 +117,9 @@ final class AppModel {
                 try? store.save(ride)
             }
         }
-        rides = store.summaries()
+        let saved = store.summaries()
+        hasBeenUsed = hadSettings || !saved.isEmpty
+        rides = saved
         // Left over if the app closed in the middle of saving a ride that was carried on.
         rides.flatMap { $0.replaces ?? [] }.forEach(retire)
         if let found = store.checkpoint() {
@@ -460,7 +472,7 @@ final class AppModel {
         }
     }
 
-    private static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
+    static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
     private static let deletedKey = "deletedRideIDs"
 
     private func hasRide(_ id: String) -> Bool {

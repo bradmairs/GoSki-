@@ -1,0 +1,62 @@
+import Foundation
+
+/// What changed in each build, newest first. Goes by build number, as that changes with every TestFlight build.
+public struct Release: Identifiable, Hashable, Sendable {
+    public struct Item: Identifiable, Hashable, Sendable {
+        public let title: String
+        public let text: String
+        public let symbol: String
+        /// A picture in the app's assets.
+        public let image: String?
+        public var id: String { title }
+
+        init(_ title: String, _ text: String, symbol: String, image: String? = nil) {
+            self.title = title
+            self.text = text
+            self.symbol = symbol
+            self.image = image
+        }
+    }
+
+    public let build: Int
+    public let items: [Item]
+    public var id: Int { build }
+
+    /// The last build before this screen existed.
+    static let lastWithout = 7
+
+    public static let all = [
+        Release(build: 8, items: [
+            Item("What's new", "This screen shows up after an update. Find it again under Garage.", symbol: "sparkles"),
+        ]),
+        Release(build: 7, items: [
+            Item("Wind and weather", "Wind, gusts, temperature, UV and the next hours' wind, on the Ride page. Tap \"Show wind and weather here\" to turn it on.",
+                 symbol: "wind", image: "NewWeather"),
+        ]),
+        Release(build: 6, items: [
+            Item("All your rides on one map", "Tap the map button in the logbook, then a route to see which rides went there.", symbol: "map", image: "NewAllRides"),
+            Item("Rides in sections", "Summary, laps, graphs and jumps, each a tap away.", symbol: "square.split.2x1", image: "NewSections"),
+            Item("Names and route pictures", "Rides are named after the part of day and the place. Names you type stay.", symbol: "text.below.photo", image: "NewLogbook"),
+            Item("Compare two rides", "See where you were faster on the water they share. Open a ride and tap the arrows.", symbol: "arrow.left.arrow.right", image: "NewCompare"),
+            Item("Emergency check", "After a possible fall it asks if you're OK, and can alert your ride group. Off until you turn it on under Garage.", symbol: "sos"),
+            Item("Auto-pause", "The clock stops when you drift for 30 seconds, and starts again when you ride off.", symbol: "pause.circle"),
+            Item("On your watch face", "Start a ride from the watch face, or see your last one.", symbol: "applewatch", image: "NewWatchFace"),
+        ]),
+        Release(build: 5, items: [
+            Item("Season totals", "Hours, distance and top speed for each month, under Records.", symbol: "calendar", image: "NewSeason"),
+            Item("Filter by jet ski", "Show the logbook and records for just one of your skis.", symbol: "line.3.horizontal.decrease.circle"),
+            Item("Hold to add a slow zone", "Hold your finger on the slow zones map.", symbol: "tortoise"),
+            Item("Countdown and Water Lock", "The watch counts down from 3 and locks its screen when a ride starts.", symbol: "drop"),
+        ]),
+    ]
+
+    /// What's new to someone who last used `seen`. Nil means they've never had this screen: a new rider has nothing to catch up on,
+    /// and anyone else gets what came after the last build without it.
+    public static func unseen(since seen: Int?, hasUsedApp: Bool) -> [Release] {
+        guard let from = seen ?? (hasUsedApp ? lastWithout - 1 : nil) else { return [] }
+        return all.filter { $0.build > from }
+    }
+
+    /// What to remember once it's been shown, or on a first launch.
+    public static func seen(in build: Int) -> Int { max(build, all.first?.build ?? 0) }
+}
