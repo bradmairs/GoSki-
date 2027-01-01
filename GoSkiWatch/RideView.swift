@@ -63,7 +63,7 @@ private struct SpeedPage: View {
                 if live.slowZone != nil, !live.isPaused {
                     SlowZoneBadge(live: live).frame(maxWidth: 110).padding(.top, 6)
                 } else {
-                    Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
+                    Text(live.isPaused ? live.isAutoPaused == true ? "AUTO-PAUSED" : "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
                         .font(.caption.bold())
                         .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
                 }

@@ -247,6 +247,16 @@ final class RideRecorder: NSObject {
         tick()
     }
 
+    /// The engine stops and starts the clock itself when auto-pause is on. Keeps the buttons and the workout in step.
+    private func followAutoPause() {
+        guard let engine, engine.isPaused != (phase == .paused) else { return }
+        phase = engine.isPaused ? .paused : .recording
+        if engine.isPaused { health.pause() } else { health.resume() }
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(engine.isPaused ? .stop : .start)
+        #endif
+    }
+
     func setStartLine() {
         guard let engine else { return }
         if engine.setStartLine(at: .now) {
@@ -373,6 +383,7 @@ final class RideRecorder: NSObject {
 
     private func tick() {
         guard let engine else { return }
+        followAutoPause()
         #if os(watchOS)
         updateWaterLock()
         #endif

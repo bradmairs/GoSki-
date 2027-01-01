@@ -203,6 +203,8 @@ public struct Ride: Codable, Identifiable, Sendable {
 /// What the ride screens show; also sent from the watch to the phone once a second.
 public struct LiveSnapshot: Codable, Sendable {
     public var isPaused = false
+    /// Stopped by standing still; goes on by itself.
+    public var isAutoPaused: Bool?
     public var elapsed: TimeInterval = 0
     public var speed: Double = 0
     public var topSpeed: Double = 0
@@ -339,6 +341,8 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var sunsetAlert = true
     public var jumpHaptics = true
     public var autoWaterLock = true
+    /// Stops the clock while drifting.
+    public var autoPause = true
     public var mode = RideMode.free
     public var slowZones: [SlowZone] = []
     public var courses: [Course] = []

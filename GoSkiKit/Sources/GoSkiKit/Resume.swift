@@ -11,6 +11,7 @@ public struct Checkpoint: Codable, Sendable {
         var roughnessCount: Int
         var overboard: Waypoint?
         public internal(set) var isPaused: Bool
+        var isAutoPaused: Bool
         /// Times in a row it was carried on without getting as far as another checkpoint.
         public var attempts = 0
     }

@@ -47,6 +47,12 @@ struct SettingsTab: View {
                         }
                     }
 
+                    Section {
+                        Toggle("Auto-pause", isOn: $model.settings.autoPause)
+                    } footer: {
+                        Text("Stops the clock after 30 seconds of drifting or standing still, and starts it again when you ride off. Never during lap racing.")
+                    }
+
                     Section("Apple Watch") {
                         Toggle("Water Lock when a ride starts", isOn: $model.settings.autoWaterLock)
                     }

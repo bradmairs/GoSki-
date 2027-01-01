@@ -29,6 +29,11 @@ public final class RideEngine {
     private var slowZoneMonitor = SlowZoneMonitor()
     private var lapTimer: LapTimer
     private var towDetector = TowDetector()
+    private var autoPauser = AutoPauser()
+    /// Paused by standing still rather than by the rider, so moving off ends it.
+    public private(set) var isAutoPaused = false
+    /// The last reading at rest and those since. Recorded once the ski is clearly off, so a standing start is timed from standstill.
+    private var heldFixes: [LocationFix] = []
 
     private var recentG: [Double] = []
     private var heldG = HeldGMeter()
@@ -91,6 +96,7 @@ public final class RideEngine {
         }
 
         segmentStart = nil
+        isAutoPaused = progress.isAutoPaused
         if !progress.isPaused {
             if now.timeIntervalSince(saved.end) <= Checkpoint.bridgedGap {
                 segmentStart = saved.end
@@ -117,6 +123,13 @@ public final class RideEngine {
             live.position = fix.coordinate
             live.course = fix.course >= 0 ? fix.course : nil
             live.hasGPS = true
+            guard isAutoPaused, fix.time > heldFixes.last?.time ?? .distantPast else { return }
+            if fix.speed < AutoPauser.startSpeed { heldFixes = [] }
+            heldFixes.append(fix)
+            guard autoPauser.shouldResume(speed: fix.speed) else { return }
+            let held = heldFixes
+            resume(at: held[0].time)
+            held.forEach(ingest)
             return
         }
 
@@ -199,6 +212,14 @@ public final class RideEngine {
         live.hasGPS = true
         if live.sunset == nil { live.sunset = Sun.nextSunset(after: fix.time, at: fix.coordinate) }
         checkAlerts(time: fix.time, speed: speed, fromLaunch: fromLaunch)
+
+        // A race clock never stops.
+        if settings.autoPause, settings.mode != .laps, autoPauser.shouldPause(time: fix.time, speed: speed) {
+            pause(at: fix.time)
+            isAutoPaused = true
+            heldFixes = [fix]
+            autoPauser.reset()
+        }
     }
 
     public func ingest(_ sample: MotionSample) {
@@ -256,6 +277,9 @@ public final class RideEngine {
     public func resume(at time: Date) {
         guard isPaused else { return }
         segmentStart = time
+        isAutoPaused = false
+        heldFixes = []
+        autoPauser.reset()
         segment += 1
         previous = nil
         lastHeartRate = nil
@@ -291,6 +315,7 @@ public final class RideEngine {
     public func snapshot(at time: Date) -> LiveSnapshot {
         var s = live
         s.isPaused = isPaused
+        s.isAutoPaused = isAutoPaused
         s.elapsed = elapsed(at: time)
         s.topSpeed = summary.topSpeed
         s.averageSpeed = summary.averageMovingSpeed
@@ -355,7 +380,7 @@ public final class RideEngine {
     public func checkpoint(at time: Date) -> Checkpoint {
         Checkpoint(ride: ride(endingAt: time), progress: Checkpoint.Progress(
             startingFuel: startingFuel, heartRateWeighted: heartRateWeighted, heartRateSeconds: heartRateSeconds,
-            roughnessSum: roughnessSum, roughnessCount: roughnessCount, overboard: live.overboard, isPaused: isPaused))
+            roughnessSum: roughnessSum, roughnessCount: roughnessCount, overboard: live.overboard, isPaused: isPaused, isAutoPaused: isAutoPaused))
     }
 
     // MARK: Helpers

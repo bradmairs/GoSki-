@@ -137,7 +137,7 @@ struct LiveView: View {
                             .monospacedDigit()
                             .contentTransition(.numericText(value: live.speed))
                             .animation(.smooth, value: live.speed)
-                        Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "WAITING FOR GPS")
+                        Text(live.isPaused ? live.isAutoPaused == true ? "AUTO-PAUSED" : "PAUSED" : live.hasGPS ? units.speedLabel : "WAITING FOR GPS")
                             .font(.title3.bold())
                             .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
                     }
