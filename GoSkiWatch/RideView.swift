@@ -51,6 +51,7 @@ private struct SpeedPage: View {
                     .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
             }
         }
+        .padding(.bottom, 30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Average and max sit in the corners, heart rate in the dial's open end.
         .overlay(alignment: .bottom) {

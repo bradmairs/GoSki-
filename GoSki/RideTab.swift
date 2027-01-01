@@ -135,19 +135,6 @@ struct LiveView: View {
                 // The dial is open at the bottom.
                 .padding(.bottom, -44)
 
-                LazyVGrid(columns: tileColumns, spacing: 10) {
-                    Tile(title: "Time", value: Format.duration(live.elapsed))
-                    Tile(title: "Distance", value: units.distanceText(live.distance))
-                    Tile(title: "Max speed", value: units.speedText(live.topSpeed))
-                    Tile(title: "Average speed", value: units.speedText(live.averageSpeed))
-                    if let bpm = live.heartRate { Tile(title: "Heart rate", value: "\(Int(bpm)) bpm", color: Style.zones[live.zone ?? 0]) }
-                    Tile(title: "Jumps", value: "\(live.jumpCount)")
-                    Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")
-                    Tile(title: "Max G", value: String(format: "%.1f", live.maxG))
-                    Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
-                    if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
-                }
-
                 HStack(spacing: 16) {
                     if !isRemote {
                         DirectionArrow(bearing: live.bearing(to: target), facing: facing, color: live.overboard == nil ? Style.accent : Style.danger)
@@ -166,6 +153,19 @@ struct LiveView: View {
                 }
                 .padding()
                 .glassCard()
+
+                LazyVGrid(columns: tileColumns, spacing: 10) {
+                    Tile(title: "Time", value: Format.duration(live.elapsed))
+                    Tile(title: "Distance", value: units.distanceText(live.distance))
+                    Tile(title: "Max speed", value: units.speedText(live.topSpeed))
+                    Tile(title: "Average speed", value: units.speedText(live.averageSpeed))
+                    if let bpm = live.heartRate { Tile(title: "Heart rate", value: "\(Int(bpm)) bpm", color: Style.zones[live.zone ?? 0]) }
+                    Tile(title: "Jumps", value: "\(live.jumpCount)")
+                    Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")
+                    Tile(title: "Max G", value: String(format: "%.1f", live.maxG))
+                    Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
+                    if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
+                }
 
                 if let position = live.position {
                     PositionShareLink(position: position).font(.headline).frame(maxWidth: .infinity, minHeight: 48).glassCard()

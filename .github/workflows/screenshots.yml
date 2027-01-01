@@ -1,4 +1,4 @@
-# Runs on demand, or when this file changes. Saves to docs/screenshots.
+# Runs on demand, or when this file changes. Saves the results to docs/screenshots.
 name: Screenshots
 on:
   push:
