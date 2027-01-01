@@ -11,7 +11,7 @@ struct RideCharts: View {
     @Binding var selection: TrackPoint?
     #if os(watchOS)
     private let height: CGFloat = 62
-    private let detail = (time: 4, value: 2)
+    private let detail = (time: 4, value: 3)
     #else
     private let height: CGFloat = 150
     private let detail = (time: 6, value: 4)
@@ -104,6 +104,8 @@ struct RideCharts: View {
                 selection = seconds.flatMap { Analysis.nearest(in: points, to: start.addingTimeInterval($0)) }
             })
             .frame(height: height)
+            // Half the top label sits above the plot.
+            .padding(.top, 5)
             if showsTime { Text("Time (\(time.unit))").font(.caption2).foregroundStyle(.secondary) }
         }
     }

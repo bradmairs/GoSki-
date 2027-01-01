@@ -515,6 +515,7 @@ final class ChartTests: XCTestCase {
         }
         let heart = ChartAxis.covering([94, 168], startsAtZero: false, maxIntervals: 4)
         XCTAssertEqual(heart.marks, [75, 100, 125, 150, 175])
+        XCTAssertEqual(ChartAxis.covering([84, 168], startsAtZero: false, maxIntervals: 3).marks, [50, 100, 150, 200])
         XCTAssertEqual(ChartAxis.covering([120, 120], startsAtZero: false, maxIntervals: 3).marks, [120, 121])
         XCTAssertEqual(ChartAxis.covering([], startsAtZero: true, maxIntervals: 3).marks, [0, 1])
     }

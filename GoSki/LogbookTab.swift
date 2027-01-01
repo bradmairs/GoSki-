@@ -3,7 +3,7 @@ import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = ["detail", "charts", "replay", "lapresults"].contains(AppModel.demoScreen)
+    @State private var path = ["detail", "charts", "graphs", "replay", "lapresults"].contains(AppModel.demoScreen)
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
 
     var body: some View {
@@ -119,14 +119,14 @@ struct RideDetailView: View {
         }.value
         (chart, runs, gpx) = result
         ride = loaded
-        if AppModel.demoScreen == "charts" { selection = chart[chart.count / 3] }
+        if ["charts", "graphs"].contains(AppModel.demoScreen) { selection = chart[chart.count / 3] }
     }
 
     private func content(_ ride: Ride) -> some View {
         let units = model.settings.units
         let summary = ride.summary
         return VStack(alignment: .leading, spacing: 20) {
-            if !ride.track.isEmpty {
+            if !ride.track.isEmpty, AppModel.demoScreen != "graphs" {
                 RouteMap(ride: ride, maxPoints: 1500, highlight: selection?.coordinate)
                     .frame(height: AppModel.demoScreen == "charts" ? 200 : 320)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -203,7 +203,7 @@ struct SummaryTiles: View {
 
     var body: some View {
         let units = model.settings.units
-        LazyVGrid(columns: tileColumns, spacing: 10) {
+        TileGrid {
             Tile(title: "Max speed", value: units.speedText(summary.topSpeed), color: Style.accent)
             Tile(title: "Distance", value: units.distanceText(summary.distance))
             Tile(title: "Ride time", value: Format.duration(summary.activeDuration))

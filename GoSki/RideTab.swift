@@ -168,7 +168,7 @@ struct LiveView: View {
                 .padding()
                 .glassCard()
 
-                LazyVGrid(columns: tileColumns, spacing: 10) {
+                TileGrid {
                     Tile(title: "Time", value: Format.duration(live.elapsed))
                     Tile(title: "Distance", value: units.distanceText(live.distance))
                     Tile(title: "Max speed", value: units.speedText(live.topSpeed))

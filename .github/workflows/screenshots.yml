@@ -45,7 +45,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone SE (3rd generation)
             bundle: com.bradmairs.pwctracker
-            screens: ride live finish charts garage
+            screens: ride live finish graphs garage
             sizes: large extra-extra-extra-large accessibility-large
     steps:
       - uses: actions/checkout@v5

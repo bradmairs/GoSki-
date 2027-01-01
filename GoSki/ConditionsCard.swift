@@ -33,7 +33,7 @@ struct ConditionsCard: View {
             Spacer()
             Button("Refresh", systemImage: "arrow.clockwise") { loader.load(using: model.recorder) }.labelStyle(.iconOnly)
         }
-        LazyVGrid(columns: tileColumns, spacing: 10) {
+        TileGrid {
             Tile(title: "Wind \(c.windDirection.map(Angle.compassPoint) ?? "")", value: units.speedText(c.windSpeed))
             if let gusts = c.windGusts { Tile(title: "Gusts", value: units.speedText(gusts)) }
             if let waves = c.waveHeight { Tile(title: "Waves", value: units.heightText(waves)) }

@@ -21,7 +21,7 @@ struct GoSkiApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "replay": 1, "lapresults": 1, "records": 2, "garage": 3, "zones": 3, "service": 3, "ski": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "graphs": 1, "replay": 1, "lapresults": 1, "records": 2, "garage": 3, "zones": 3, "service": 3, "ski": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
@@ -70,4 +70,12 @@ struct Tile: View {
     }
 }
 
-let tileColumns = [GridItem(.adaptive(minimum: 105), spacing: 10)]
+/// As many tiles across as fit; fewer with larger text, so the values aren't cut off.
+struct TileGrid<Content: View>: View {
+    @ScaledMetric(relativeTo: .title3) private var width = 105
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(width, 300)), spacing: 10)], spacing: 10) { content }
+    }
+}
