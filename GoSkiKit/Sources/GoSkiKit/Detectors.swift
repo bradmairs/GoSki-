@@ -38,6 +38,35 @@ struct JumpDetector {
     }
 }
 
+/// The G-force held for about a second. A wave slap lasts a few hundredths of a second and can read 8 g or more.
+/// Takes the middle reading of each second: anything shorter than half of it can't count, and the dips between
+/// waves don't hide a hard turn the way needing every reading to be high would.
+struct HeldGMeter {
+    static let window = 1.0
+    /// Readings arrive 50 times a second. Checking five times a second finds the same peak for a tenth of the work.
+    static let interval = 0.2
+
+    private(set) var highest = 0.0
+    private var samples: [MotionSample] = []
+    private var checked = Date.distantPast
+
+    mutating func ingest(_ sample: MotionSample) {
+        if let last = samples.last, !(0...Self.interval).contains(sample.time.timeIntervalSince(last.time)) { reset() }
+        samples.append(sample)
+        guard sample.time.timeIntervalSince(checked) >= Self.interval,
+              sample.time.timeIntervalSince(samples[0].time) >= Self.window * 0.95 else { return }
+        checked = sample.time
+        samples.removeAll { sample.time.timeIntervalSince($0.time) > Self.window }
+        highest = max(highest, samples.map(\.g).sorted()[samples.count / 2])
+    }
+
+    /// Starts the second again, after a break in the readings.
+    mutating func reset() {
+        samples = []
+        checked = .distantPast
+    }
+}
+
 /// Groups a sustained one-way heading change into a single turn.
 struct TurnDetector {
     static let minRate = 10.0      // degrees per second

@@ -112,7 +112,7 @@ struct RideDetailView: View {
             return
         }
         let result = await Task.detached { () -> (RouteLayers, [TrackPoint], [SpeedRun], URL?) in
-            let runs = Analysis.speedRuns(loaded.track, threshold: max(8, loaded.summary.topSpeed * 0.7))
+            let runs = Analysis.speedRuns(RouteProgress(loaded).points, threshold: max(8, loaded.summary.topSpeed * 0.7))
             let day = loaded.summary.start.formatted(.iso8601.year().month().day())
             let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
             let written = (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil
@@ -220,7 +220,12 @@ struct SummaryTiles: View {
             if let jump = summary.longestJump { Tile(title: "Best air", value: String(format: "%.1f s", jump.airtime)) }
             Tile(title: "Turns / donuts", value: "\(summary.turns.count) / \(summary.donuts)")
             if let turn = summary.hardestTurn { Tile(title: "Hardest turn", value: String(format: "%.1f g", turn.peakLateralG)) }
-            Tile(title: "Max G", value: String(format: "%.1f g", summary.maxG))
+            if let held = summary.heldG {
+                Tile(title: "Max G (1 s)", value: String(format: "%.1f g", held))
+            } else if summary.maxG > 0 {
+                // Older rides only kept the split-second peak, which a wave slap sets.
+                Tile(title: "Hardest hit", value: String(format: "%.1f g", summary.maxG))
+            }
             if let average = summary.averageHeartRate { Tile(title: "Avg HR", value: "\(Int(average)) bpm") }
             if let peak = summary.maxHeartRate { Tile(title: "Max HR", value: "\(Int(peak)) bpm") }
             if let energy = summary.activeEnergy { Tile(title: "Active energy", value: "\(Int(energy)) kcal") }

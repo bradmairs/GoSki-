@@ -136,7 +136,10 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     public var topSpeed: Double = 0
     public var bestTenSeconds: Double = 0
     public var furthestFromLaunch: Double = 0
+    /// The hardest hit, however brief.
     public var maxG: Double = 0
+    /// The most G held for about a second. nil on rides from before this was measured.
+    public var heldG: Double?
     public var waterFeel: WaterFeel?
     public var fuelUsed: Double = 0
 

@@ -31,6 +31,7 @@ public final class RideEngine {
     private var towDetector = TowDetector()
 
     private var recentG: [Double] = []
+    private var heldG = HeldGMeter()
     private var roughnessSum = 0.0
     private var roughnessCount = 0
 
@@ -149,7 +150,9 @@ public final class RideEngine {
         guard !isPaused else { return }
         let speed = previous?.speed ?? 0
 
-        // Average a few samples so a single knock on the wrist isn't reported as ride G.
+        heldG.ingest(sample)
+        if heldG.highest > 0 { summary.heldG = heldG.highest }
+        // The hardest split-second hit, kept with the ride.
         recentG = recentG.suffix(2) + [sample.g]
         if recentG.count == 3 { summary.maxG = max(summary.maxG, recentG.reduce(0, +) / 3) }
         if speed >= Self.movingSpeed {
@@ -202,6 +205,8 @@ public final class RideEngine {
         previous = nil
         lastHeartRate = nil
         recentSpeeds = []
+        recentG = []
+        heldG.reset()
         jumpDetector = JumpDetector()
         turnDetector = TurnDetector()
         fallDetector = FallDetector()
@@ -240,7 +245,7 @@ public final class RideEngine {
         s.lastJump = summary.jumps.last
         s.turnCount = summary.turns.count
         s.donutCount = summary.donuts
-        s.maxG = summary.maxG
+        s.maxG = summary.heldG ?? 0
         s.fuelRemaining = startingFuel - summary.fuelUsed
         s.fuelFraction = settings.craft.tankCapacity > 0 ? s.fuelRemaining / settings.craft.tankCapacity : 0
         s.hasCourse = lapTimer.course != nil
