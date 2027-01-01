@@ -92,6 +92,7 @@ struct TurnDetector {
         var done: Turn?
         if let last = raw.last, time.timeIntervalSince(last.time) > Self.maxGap { done = finish() }
         // Hairpins are slow in the middle: a moment too slow to judge isn't the end of the turn.
+        if speed < RideEngine.movingSpeed { return finish() ?? done }
         guard let course, speed >= Self.minSpeed else { return done }
 
         let heading = raw.last.map { $0.heading + Angle.difference(from: Angle.normalized($0.heading), to: course) } ?? course
