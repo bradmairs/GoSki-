@@ -66,6 +66,12 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
 }
 
 public enum Format {
+    /// 1:02.3
+    public static func lap(_ seconds: TimeInterval) -> String {
+        let tenths = Int((max(0, seconds.isFinite ? seconds : 0) * 10).rounded())
+        return String(format: "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10)
+    }
+
     /// 1:02:03, or 2:03 under an hour.
     public static func duration(_ seconds: TimeInterval) -> String {
         let total = Int(max(0, seconds.isFinite ? seconds : 0))

@@ -101,7 +101,7 @@ extension SyncService: WCSessionDelegate {
     #endif
 
     private func receive(settings data: Data?) {
-        guard let data, let settings = try? RideStore.decoder().decode(RideSettings.self, from: data) else { return }
+        guard let data, let settings = try? RideSettings.decode(data) else { return }
         onSettings(settings)
     }
 }

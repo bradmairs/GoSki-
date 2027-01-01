@@ -1,0 +1,235 @@
+import XCTest
+@testable import GoSkiKit
+
+private let t0 = Date(timeIntervalSince1970: 1_750_000_000)
+private let dock = Coordinate(latitude: 25.76, longitude: -80.14)
+
+/// Feeds 1 Hz fixes along straight legs, each (speed, seconds, course).
+private func drive(_ engine: RideEngine, _ legs: [(Double, Int, Double)], from start: Coordinate = dock) {
+    var (p, t) = (start, 0)
+    for (speed, seconds, course) in legs {
+        for _ in 0..<seconds {
+            if t > 0 { p = p.moved(metres: speed, bearing: course) }
+            engine.ingest(LocationFix(time: t0.addingTimeInterval(Double(t)), coordinate: p, speed: speed, course: course, horizontalAccuracy: 5))
+            t += 1
+        }
+    }
+}
+
+private func engine(_ mode: RideMode = .free, _ change: (inout RideSettings) -> Void = { _ in }) -> RideEngine {
+    var s = RideSettings()
+    s.mode = mode
+    s.fuelAlerts = false
+    s.sunsetAlert = false
+    change(&s)
+    return RideEngine(settings: s, source: .watch, start: t0)
+}
+
+final class SlowZoneTests: XCTestCase {
+    func testBuzzesRepeatedlyWhileSpeedingInsideOnly() {
+        let zone = SlowZone(name: "Marina", center: dock.moved(metres: 500, bearing: 90), radius: 100, limit: 3)
+        let e = engine { $0.slowZones = [zone] }
+        // Through the 200 m zone at 10 m/s: about 20 s inside.
+        drive(e, [(10, 100, 90)])
+        XCTAssertEqual(e.drainAlerts(), Array(repeating: .slowZone(name: "Marina"), count: 3))
+        XCTAssertNil(e.snapshot(at: t0.addingTimeInterval(99)).slowZone)
+
+        let slow = engine { $0.slowZones = [zone] }
+        drive(slow, [(2.5, 30, 90)], from: zone.center)
+        XCTAssertTrue(slow.drainAlerts().isEmpty)
+        let s = slow.snapshot(at: t0.addingTimeInterval(29))
+        XCTAssertEqual(s.slowZone?.name, "Marina")
+        XCTAssertFalse(s.isOverZoneLimit)
+    }
+
+    func testStrictestOverlappingZoneWins() {
+        var monitor = SlowZoneMonitor()
+        let zones = [SlowZone(name: "Bay", center: dock, radius: 500, limit: 8), SlowZone(name: "Swimmers", center: dock, radius: 50, limit: 2)]
+        XCTAssertEqual(monitor.ingest(time: t0, place: dock, speed: 5, zones: zones).zone?.name, "Swimmers")
+        XCTAssertFalse(monitor.ingest(time: t0.addingTimeInterval(1), place: dock.moved(metres: 200, bearing: 0), speed: 5, zones: zones).warn)
+    }
+}
+
+final class LapTests: XCTestCase {
+    /// A 400 m × 100 m rectangle at 10 m/s, starting mid-side: 100 s a lap.
+    private func rectangle(_ speed: Double, laps: Int) -> [(Double, Int, Double)] {
+        let s = { (metres: Double) in Int(metres / speed) }
+        return (0..<laps).flatMap { _ in [(speed, s(200), 0.0), (speed, s(100), 90), (speed, s(400), 180), (speed, s(100), 270), (speed, s(200), 0)] }
+    }
+
+    func testTimesLapsOnlyInTheRightDirection() throws {
+        // The line is crossed on the near side; the far side passes 100 m away going the other way.
+        let course = Course(name: "Test", line: dock.moved(metres: 5, bearing: 0), heading: 0)
+        let e = engine(.laps) { $0.courses = [course]; $0.courseID = course.id }
+        drive(e, rectangle(10, laps: 3) + [(10, 3, 0)])
+        let s = e.ride(endingAt: t0.addingTimeInterval(303)).summary
+        let laps = try XCTUnwrap(s.laps)
+        XCTAssertEqual(laps.count, 3)
+        for lap in laps {
+            XCTAssertEqual(lap.duration, 100, accuracy: 0.3)
+            XCTAssertEqual(lap.distance, 1000, accuracy: 5)
+        }
+        XCTAssertEqual(s.course?.best?.splits.first, 0)
+        XCTAssertEqual(s.course?.best?.splits.last ?? 0, s.course?.best?.duration ?? -1, accuracy: 0.01)
+    }
+
+    func testRacingTheBestLap() {
+        var course = Course(name: "Test", line: dock.moved(metres: 5, bearing: 0), heading: 0)
+        course.best = Course.Best(duration: 100, date: t0, splits: [0, 100], distance: 1000)
+        let e = engine(.laps) { $0.courses = [course]; $0.courseID = course.id }
+        drive(e, Array(rectangle(20, laps: 1).prefix(3)))
+        // At twice the speed, 30-odd seconds in, we're as far ahead as the time taken.
+        let live = e.snapshot(at: t0.addingTimeInterval(34))
+        XCTAssertEqual(live.lapDelta ?? 0, -34, accuracy: 1)
+        XCTAssertEqual(live.bestLap, 100)
+    }
+
+    func testDemoLapsImproveAndAreAnnounced() throws {
+        let e = DemoRide.laps(start: t0)
+        let s = e.ride(endingAt: t0.addingTimeInterval(400)).summary
+        let laps = try XCTUnwrap(s.laps)
+        XCTAssertGreaterThan(laps.count, 4)
+        XCTAssertEqual(s.course?.best?.duration, laps.map(\.duration).min())
+        let announced = e.drainAlerts().filter { if case .lap = $0 { true } else { false } }
+        XCTAssertEqual(announced.count, laps.count)
+    }
+
+    func testStartLineNeedsMovement() {
+        let e = engine(.laps)
+        drive(e, [(0, 5, 0)])
+        XCTAssertFalse(e.setStartLine(at: t0.addingTimeInterval(4)))
+        XCTAssertFalse(engine(.free).setStartLine(at: t0))
+    }
+
+    func testPauseAbandonsTheLap() {
+        let course = Course(name: "Test", line: dock.moved(metres: 5, bearing: 0), heading: 0)
+        let e = engine(.laps) { $0.courses = [course]; $0.courseID = course.id }
+        drive(e, [(10, 20, 0)])
+        XCTAssertNotNil(e.snapshot(at: t0.addingTimeInterval(20)).lapElapsed)
+        e.pause(at: t0.addingTimeInterval(20))
+        e.resume(at: t0.addingTimeInterval(60))
+        XCTAssertNil(e.snapshot(at: t0.addingTimeInterval(61)).lapElapsed)
+    }
+
+    func testKeepingACourseNeverLosesAFasterBest() {
+        var s = RideSettings()
+        var course = Course(name: "Bay", line: dock, heading: 0)
+        course.best = .init(duration: 50, date: t0, splits: [0, 50], distance: 800)
+        s.keep(course)
+        XCTAssertEqual(s.course?.best?.duration, 50)
+        course.best?.duration = 60
+        s.keep(course)
+        XCTAssertEqual(s.courses.count, 1)
+        XCTAssertEqual(s.course?.best?.duration, 50)
+    }
+}
+
+final class TowTests: XCTestCase {
+    func testCountsRuns() throws {
+        let e = engine(.tow)
+        // A run with a brief dip, a fall, a false start, then a run still going at the end.
+        drive(e, [(1, 10, 0), (9, 40, 0), (2, 2, 0), (9, 20, 0), (0.5, 30, 0), (6, 4, 0), (0.5, 20, 0), (10, 30, 0)])
+        let runs = try XCTUnwrap(e.ride(endingAt: t0.addingTimeInterval(156)).summary.towRuns)
+        XCTAssertEqual(runs.count, 2)
+        XCTAssertEqual(runs[0].duration, 62, accuracy: 1)
+        XCTAssertEqual(runs[0].topSpeed, 9)
+        XCTAssertEqual(runs[0].averageSpeed, 8.7, accuracy: 0.3)
+        XCTAssertEqual(runs[1].duration, 29, accuracy: 1)
+        XCTAssertEqual(e.drainAlerts().count, 1)
+    }
+
+    func testOtherModesDontCount() {
+        let e = engine()
+        drive(e, [(9, 40, 0), (0, 10, 0)])
+        XCTAssertNil(e.ride(endingAt: t0).summary.towRuns)
+    }
+}
+
+final class ServiceTests: XCTestCase {
+    private func ride(_ source: RideSummary.Source, hours: Double) -> RideSummary {
+        var r = RideSummary(title: "", source: source, start: t0, end: t0)
+        r.activeDuration = hours * 3600
+        return r
+    }
+
+    func testHoursAndDueDates() {
+        var log = ServiceLog()
+        log.setTotal(40)
+        log.add(ride(.watch, hours: 4))
+        log.add(ride(.phone, hours: 2))
+        XCTAssertEqual(log.totalHours, 46)
+        XCTAssertEqual(log.status(at: t0), .soon)
+        log.add(ride(.watch, hours: 5))
+        XCTAssertEqual(log.status(at: t0), .due)
+        log.markServiced(at: t0, note: "Oil")
+        XCTAssertEqual(log.hoursLeft, 50)
+        XCTAssertEqual(log.status(at: t0), .fine)
+        XCTAssertEqual(log.status(at: t0.addingTimeInterval(345 * 86400)), .soon)
+        XCTAssertEqual(log.status(at: t0.addingTimeInterval(370 * 86400)), .due)
+        log.setTotal(60)
+        XCTAssertEqual(log.totalHours, 60)
+        log.isOn = false
+        XCTAssertEqual(log.status(at: .distantFuture), .fine)
+    }
+
+    func testMergeKeepsBothDevicesHours() {
+        var phone = RideSettings(), watch = RideSettings()
+        phone.modified = t0
+        phone.service.phoneHours = 3
+        phone.maxHeartRate = 170
+        watch.modified = t0.addingTimeInterval(10)
+        watch.service.watchHours = 5
+        for merged in [phone.merged(with: watch), watch.merged(with: phone)] {
+            XCTAssertEqual(merged.service.totalHours, 8)
+            XCTAssertEqual(merged.maxHeartRate, 190)
+            XCTAssertEqual(merged, merged.merged(with: merged))
+        }
+    }
+}
+
+final class CompatibilityTests: XCTestCase {
+    func testOldSettingsKeepTheirValues() throws {
+        let old = Data(#"{"units":"imperial","craft":{"name":"Spark","tankCapacity":30},"maxHeartRate":180}"#.utf8)
+        let s = try RideSettings.decode(old)
+        XCTAssertEqual(s.units, .imperial)
+        XCTAssertEqual(s.craft.name, "Spark")
+        XCTAssertEqual(s.craft.idleBurn, 3)
+        XCTAssertEqual(s.service.intervalHours, 50)
+        var full = RideSettings()
+        full.slowZones = [SlowZone(name: "A", center: dock, radius: 50, limit: 2)]
+        full.speedLimit = 10
+        XCTAssertEqual(try RideSettings.decode(RideStore.encoder().encode(full)), full)
+    }
+
+    func testOldRidesStillOpen() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: RideStore.encoder().encode(DemoRide.make(start: t0, minutes: 4).summary)) as? [String: Any])
+        for key in ["mode", "laps", "course", "towRuns"] { json[key] = nil }
+        let old = try RideStore.decoder().decode(RideSummary.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.laps)
+    }
+}
+
+final class ReplayTests: XCTestCase {
+    func testRunsFromStartToFinishSkippingPauses() throws {
+        var ride = DemoRide.make(start: t0, minutes: 4)
+        for i in 120..<ride.track.count {
+            ride.track[i].segment = 1
+            ride.track[i].time += 600
+        }
+        for i in ride.summary.jumps.indices where ride.summary.jumps[i].time >= t0.addingTimeInterval(120) { ride.summary.jumps[i].time += 600 }
+        let replay = try XCTUnwrap(Replay(ride, seconds: 10, framesPerSecond: 30))
+        XCTAssertEqual(replay.frameCount, 300)
+        let (first, last) = (replay.frame(0), replay.frame(299))
+        XCTAssertEqual(first.coordinate, ride.track.first?.coordinate)
+        XCTAssertEqual(last.coordinate.distance(to: ride.track.last!.coordinate), 0, accuracy: 0.01)
+        XCTAssertEqual(last.elapsed, 238, accuracy: 0.01)
+        XCTAssertEqual(last.jumpCount, ride.summary.jumps.count)
+        XCTAssertEqual(last.topSpeedSoFar, ride.track.map(\.speed).max())
+        XCTAssertTrue((0..<300).contains { replay.frame($0).jump != nil })
+        XCTAssertFalse((0..<300).allSatisfy { replay.frame($0).jump != nil })
+    }
+
+    func testNeedsATrack() {
+        XCTAssertNil(Replay(Ride(summary: DemoRide.make(start: t0, minutes: 1).summary, track: [])))
+    }
+}

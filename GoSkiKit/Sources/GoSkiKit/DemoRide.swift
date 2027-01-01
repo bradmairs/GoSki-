@@ -46,6 +46,28 @@ public enum DemoRide {
         return engine
     }
 
+    /// Laps of an oval, each a little faster than the last but one. The start line is set on the first pass.
+    public static func laps(start: Date, settings base: RideSettings = RideSettings(), seconds: Int = 400) -> RideEngine {
+        var settings = base
+        settings.mode = .laps
+        let engine = RideEngine(settings: settings, source: .watch, start: start)
+        var position = Coordinate(latitude: 25.7617, longitude: -80.1400)
+        var (course, speed, turned) = (0.0, 0.0, 0.0)
+        for t in 0..<seconds {
+            let lap = Int(turned / 360)
+            let pace = [15.0, 17, 16, 18.5, 17.5, 19][lap % 6]
+            let straight = t % 24 < 11
+            speed += min(3, max(-3, (straight ? pace + 3 : pace) - speed))
+            if !straight { course += 13.85; turned += 13.85 }
+            position = position.moved(metres: speed, bearing: course)
+            let time = start.addingTimeInterval(Double(t))
+            engine.ingest(LocationFix(time: time, coordinate: position, speed: speed, course: Angle.normalized(course), horizontalAccuracy: 5))
+            if t % 5 == 0 { engine.ingest(heartRate: 120 + speed * 2, at: time) }
+            if t == 8, settings.course == nil { engine.setStartLine(at: time) }
+        }
+        return engine
+    }
+
     private struct SplitMix: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {

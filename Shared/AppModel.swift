@@ -35,7 +35,7 @@ final class AppModel {
 
     private init() {
         let defaults = UserDefaults.standard
-        settings = defaults.data(forKey: "settings").flatMap { try? RideStore.decoder().decode(RideSettings.self, from: $0) } ?? RideSettings()
+        settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
         fuelFraction = defaults.object(forKey: "fuelFraction") as? Double ?? 1
         let health = HealthService()
         self.health = health
@@ -49,18 +49,29 @@ final class AppModel {
             fatalError("Can't create the ride folder: \(error)")
         }
         if isDemo {
+            settings = RideSettings()
+            fuelFraction = 0.9
+            let launch = Coordinate(latitude: 25.7617, longitude: -80.1400)
+            settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
+                                  SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
+            settings.service.startingHours = 46.2
+            let lapStart = Date.now.addingTimeInterval(-3600)
+            try? store.save(DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400)))
             for i in 0..<5 {
                 let start = Date.now.addingTimeInterval(-Double(i * 4 + 1) * 86400)
                 try? store.save(DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1)))
             }
         }
-        store.recoverCheckpoint()
+        if let ride = store.recoverCheckpoint() { recordResults(of: ride) }
         reload()
 
         recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
         if isDemo {
             switch Self.demoScreen {
             case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "laps", "tow":
+                settings.mode = Self.demoScreen == "laps" ? .laps : .tow
+                recorder.showDemo(settings: settings)
             case "finish": pendingRide = rides.first.flatMap { try? store.load($0.id) }
             default: break
             }
@@ -101,6 +112,7 @@ final class AppModel {
         pendingRide = nil
         discardCheckpoint()
         reload()
+        recordResults(of: ride)
         if settings.craft.tankCapacity > 0 {
             fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
         }
@@ -116,10 +128,24 @@ final class AppModel {
         }
     }
 
+    /// Adds to engine hours and keeps any new best lap.
+    private func recordResults(of ride: Ride) {
+        var updated = settings
+        updated.service.add(ride.summary)
+        if let course = ride.summary.course { updated.keep(course) }
+        settings = updated
+    }
+
     func discardPendingRide() {
         pendingRide = nil
         discardCheckpoint()
         Task { try? await health.endSession(saving: nil) }
+    }
+
+    func addSlowZone(at place: Coordinate) {
+        let limit = settings.units == .metric ? 10.0 : 5
+        settings.slowZones.append(SlowZone(name: "Zone \(settings.slowZones.count + 1)", center: place, radius: 200,
+                                           limit: settings.units.metresPerSecond(fromSpeed: limit)))
     }
 
     private func checkpoint(_ ride: Ride) {
@@ -170,10 +196,13 @@ final class AppModel {
 
     private func connectSync() {
         sync.onSettings = { [weak self] remote in
-            guard let self, remote.modified > self.settings.modified else { return }
+            guard let self else { return }
+            let merged = self.settings.merged(with: remote)
             self.isStampingSettings = true
-            self.settings = remote
+            self.settings = merged
             self.isStampingSettings = false
+            // The other side is missing something of ours.
+            if merged != remote { self.sync.send(settings: merged) }
         }
         sync.onReady = { [weak self] in
             guard let self else { return }

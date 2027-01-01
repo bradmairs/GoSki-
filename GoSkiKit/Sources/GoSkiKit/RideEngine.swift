@@ -24,6 +24,9 @@ public final class RideEngine {
     private var turnDetector = TurnDetector()
     private var fallDetector = FallDetector()
     private var launchTimer: LaunchTimer
+    private var slowZoneMonitor = SlowZoneMonitor()
+    private var lapTimer: LapTimer
+    private var towDetector = TowDetector()
 
     private var recentG: [Double] = []
     private var roughnessSum = 0.0
@@ -40,8 +43,11 @@ public final class RideEngine {
     public init(settings: RideSettings, source: RideSummary.Source, start: Date, fuelFraction: Double = 1) {
         self.settings = settings
         launchTimer = LaunchTimer(targets: settings.launchTargets)
+        lapTimer = LapTimer(course: settings.mode == .laps ? settings.course : nil)
         startingFuel = settings.craft.tankCapacity * min(1, max(0, fuelFraction))
         summary = RideSummary(title: Self.defaultTitle(for: start), craftName: settings.craft.name, source: source, start: start, end: start)
+        summary.mode = settings.mode
+        live.mode = settings.mode
         segmentStart = start
         live.fuelRemaining = startingFuel
         live.fuelFraction = fuelFraction
@@ -111,6 +117,21 @@ public final class RideEngine {
             alerts.append(.possibleFall)
         }
 
+        let zone = slowZoneMonitor.ingest(time: fix.time, place: fix.coordinate, speed: speed, zones: settings.slowZones)
+        live.slowZone = zone.zone
+        live.isOverZoneLimit = zone.zone.map { speed > $0.limit } ?? false
+        if zone.warn, let name = zone.zone?.name { alerts.append(.slowZone(name: name)) }
+
+        switch settings.mode {
+        case .free: break
+        case .laps:
+            if let (lap, isBest) = lapTimer.ingest(time: fix.time, place: fix.coordinate, speed: speed, step: step) {
+                alerts.append(.lap(number: lapTimer.laps.count, duration: lap.duration, isBest: isBest))
+            }
+        case .tow:
+            if let run = towDetector.ingest(time: fix.time, speed: speed, step: step) { addTowRun(run) }
+        }
+
         live.position = fix.coordinate
         live.course = course
         live.speed = speed
@@ -164,6 +185,8 @@ public final class RideEngine {
         accumulated += max(0, time.timeIntervalSince(segmentStart))
         self.segmentStart = nil
         if let turn = turnDetector.finish() { summary.turns.append(turn) }
+        if let run = towDetector.finish() { addTowRun(run) }
+        lapTimer.cancelLap()
         live.speed = 0
     }
 
@@ -187,6 +210,15 @@ public final class RideEngine {
         return addWaypoint(kind, at: position, time: time)
     }
 
+    /// Makes this spot and direction of travel the start/finish line. Returns false if there's no usable heading.
+    @discardableResult
+    public func setStartLine(at time: Date) -> Bool {
+        guard settings.mode == .laps, !isPaused, let point = previous, let course = point.course,
+              point.speed >= Self.movingSpeed, time.timeIntervalSince(point.time) < 5 else { return false }
+        lapTimer.setLine(at: point.coordinate, heading: course, time: point.time, name: "Course \(settings.courses.count + 1)")
+        return true
+    }
+
     public func clearOverboard() { live.overboard = nil }
 
     // MARK: Output
@@ -206,6 +238,15 @@ public final class RideEngine {
         s.maxG = summary.maxG
         s.fuelRemaining = startingFuel - summary.fuelUsed
         s.fuelFraction = settings.craft.tankCapacity > 0 ? s.fuelRemaining / settings.craft.tankCapacity : 0
+        s.hasCourse = lapTimer.course != nil
+        s.lapCount = lapTimer.laps.count
+        s.lastLap = lapTimer.laps.last?.duration
+        s.bestLap = lapTimer.course?.best?.duration
+        s.lapElapsed = isPaused ? nil : lapTimer.start.map { max(0, time.timeIntervalSince($0)) }
+        s.lapDelta = lapTimer.current?.delta
+        s.towCount = summary.towRuns?.count ?? 0
+        s.lastTow = summary.towRuns?.last
+        s.towElapsed = towDetector.current.map { max(0, time.timeIntervalSince($0.start)) }
         // A wrist under water loses GPS: don't keep showing the last speed.
         if let last = previous?.time, time.timeIntervalSince(last) > 8 {
             s.speed = 0
@@ -230,6 +271,12 @@ public final class RideEngine {
         s.activeDuration = elapsed(at: time)
         var turns = turnDetector
         if let turn = turns.finish() { s.turns.append(turn) }
+        if settings.mode == .laps {
+            s.laps = lapTimer.laps
+            s.course = lapTimer.course
+        }
+        var tow = towDetector
+        if let run = tow.finish() { s.towRuns = (s.towRuns ?? []) + [run] }
         s.bestTenSeconds = Analysis.bestAverageSpeed(track, over: 10)
         if heartRateSeconds > 0 { s.averageHeartRate = heartRateWeighted / heartRateSeconds }
         // Ten seconds of motion at 50 Hz is the least worth judging the water on.
@@ -238,6 +285,11 @@ public final class RideEngine {
     }
 
     // MARK: Helpers
+
+    private func addTowRun(_ run: TowRun) {
+        summary.towRuns = (summary.towRuns ?? []) + [run]
+        alerts.append(.towRun(number: summary.towRuns?.count ?? 1, duration: run.duration))
+    }
 
     private func elapsed(at time: Date) -> TimeInterval {
         accumulated + (segmentStart.map { max(0, time.timeIntervalSince($0)) } ?? 0)

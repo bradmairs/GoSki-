@@ -18,7 +18,7 @@ struct GoSkiApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "records": 2, "garage": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "replay": 1, "lapresults": 1, "records": 2, "garage": 3, "zones": 3, "service": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model

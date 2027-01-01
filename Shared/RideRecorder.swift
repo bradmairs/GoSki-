@@ -125,6 +125,16 @@ final class RideRecorder: NSObject {
         tick()
     }
 
+    func setStartLine() {
+        guard let engine else { return }
+        if engine.setStartLine(at: .now) {
+            playHaptic(warning: false)
+        } else {
+            errorMessage = "Get moving with a good GPS signal first, then set the line."
+        }
+        tick()
+    }
+
     /// Marks where someone went in and points navigation at it.
     func markOverboard() {
         guard let engine else { return }
@@ -163,8 +173,10 @@ final class RideRecorder: NSObject {
 
     /// Shows a frozen mid-ride moment without touching any sensor. For screenshots.
     func showDemo(settings: RideSettings) {
-        let seconds = 6 * 180 + 72
-        let engine = DemoRide.engine(start: .now.addingTimeInterval(-Double(seconds)), settings: settings, seconds: seconds)
+        let seconds = settings.mode == .laps ? 290 : 6 * 180 + 72
+        let start = Date.now.addingTimeInterval(-Double(seconds))
+        let engine = settings.mode == .laps ? DemoRide.laps(start: start, settings: settings, seconds: seconds)
+            : DemoRide.engine(start: start, settings: settings, seconds: seconds)
         self.engine = engine
         phase = .recording
         snapshot = engine.snapshot(at: .now)

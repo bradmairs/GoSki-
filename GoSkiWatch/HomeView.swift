@@ -29,6 +29,14 @@ struct HomeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 )
 
+                if model.settings.service.status(at: .now) != .fine {
+                    NavigationLink {
+                        ServiceView()
+                    } label: {
+                        Text(model.settings.service.message(at: .now)).font(.headline).foregroundStyle(model.settings.service.color)
+                    }
+                }
+                ModePicker()
                 NavigationLink {
                     FuelView()
                 } label: {
@@ -56,6 +64,21 @@ struct HomeView: View {
                     ConditionsView()
                 } label: {
                     Label("Wind & waves", systemImage: "wind")
+                }
+                NavigationLink {
+                    List { SlowZoneRows() }.navigationTitle("Slow zones")
+                } label: {
+                    Label("Slow zones", systemImage: "tortoise.fill")
+                }
+                NavigationLink {
+                    CoursesView()
+                } label: {
+                    Label("Courses", systemImage: "flag.checkered")
+                }
+                NavigationLink {
+                    ServiceView()
+                } label: {
+                    Label("Service", systemImage: "wrench.adjustable.fill")
                 }
                 NavigationLink {
                     SkiView()
@@ -200,6 +223,7 @@ struct StatRows: View {
 
     var body: some View {
         let units = model.settings.units
+        ModeResults(summary: summary)
         LabeledContent("Max speed", value: units.speedText(summary.topSpeed))
         LabeledContent("Distance", value: units.distanceText(summary.distance))
         LabeledContent("Time", value: Format.duration(summary.activeDuration))

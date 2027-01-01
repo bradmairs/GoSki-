@@ -3,19 +3,25 @@ import SwiftUI
 
 struct SettingsTab: View {
     @Environment(AppModel.self) private var model
+    @State private var path = ["zones", "service"].filter { $0 == AppModel.demoScreen }
 
     var body: some View {
         @Bindable var model = model
         let units = model.settings.units
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Group {
                     Section {
+                        NavigationLink(value: "zones") { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
+                        NavigationLink(value: "service") { Label("Service", systemImage: "wrench.adjustable.fill").badge(Text(model.settings.service.message(at: .now))) }
+                        NavigationLink(value: "courses") { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
+                    }
+                    Section {
                         TextField("Name", text: $model.settings.craft.name)
-                        number("Tank (L)", $model.settings.craft.tankCapacity)
-                        number("Burn at idle (L/h)", $model.settings.craft.idleBurn)
-                        number("Burn flat out (L/h)", $model.settings.craft.fullBurn)
-                        number("Top speed (\(units.speedLabel))", Binding {
+                        NumberField(title: "Tank (L)", value: $model.settings.craft.tankCapacity)
+                        NumberField(title: "Burn at idle (L/h)", value: $model.settings.craft.idleBurn)
+                        NumberField(title: "Burn flat out (L/h)", value: $model.settings.craft.fullBurn)
+                        NumberField(title: "Top speed (\(units.speedLabel))", value: Binding {
                             units.speed(model.settings.craft.maxSpeed)
                         } set: {
                             model.settings.craft.maxSpeed = units.metresPerSecond(fromSpeed: $0)
@@ -67,15 +73,13 @@ struct SettingsTab: View {
             .scrollContentBackground(.hidden)
             .background(OceanBackground())
             .navigationTitle("Garage")
-        }
-    }
-
-    private func number(_ title: String, _ value: Binding<Double>) -> some View {
-        LabeledContent(title) {
-            TextField(title, value: Binding { value.wrappedValue } set: { value.wrappedValue = max(0, $0) },
-                      format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
+            .navigationDestination(for: String.self) { screen in
+                switch screen {
+                case "zones": SlowZonesView()
+                case "service": ServiceView()
+                default: CoursesView()
+                }
+            }
         }
     }
 

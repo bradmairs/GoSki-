@@ -148,6 +148,13 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     public var launches: [Launch] = []
     public var waypoints: [Waypoint] = []
 
+    // Optional so that rides saved before these existed still open.
+    public var mode: RideMode?
+    public var laps: [Lap]?
+    /// The course ridden, with its best lap as of this ride.
+    public var course: Course?
+    public var towRuns: [TowRun]?
+
     public var averageMovingSpeed: Double { movingDuration > 0 ? distance / movingDuration : 0 }
     public var longestJump: Jump? { jumps.max { $0.airtime < $1.airtime } }
     public var hardestTurn: Turn? { turns.max { $0.peakLateralG < $1.peakLateralG } }
@@ -197,6 +204,21 @@ public struct LiveSnapshot: Codable, Sendable {
     public var sunset: Date?
     public var hasGPS = false
 
+    public var mode = RideMode.free
+    /// The slow zone the rider is in, and whether they're over its limit.
+    public var slowZone: SlowZone?
+    public var isOverZoneLimit = false
+    public var lapCount = 0
+    public var hasCourse = false
+    public var lapElapsed: TimeInterval?
+    /// Behind (+) or ahead (-) of the best lap at this point on the course.
+    public var lapDelta: TimeInterval?
+    public var lastLap: TimeInterval?
+    public var bestLap: TimeInterval?
+    public var towCount = 0
+    public var towElapsed: TimeInterval?
+    public var lastTow: TowRun?
+
     public init() {}
 
     public func distance(to target: Coordinate?) -> Double? {
@@ -213,6 +235,9 @@ public struct LiveSnapshot: Codable, Sendable {
 public enum RideAlert: Hashable, Sendable {
     case overSpeed, farFromLaunch, fuelTurnBack, fuelReserve, sunsetSoon, possibleFall, highHeartRate
     case jump(airtime: TimeInterval)
+    case slowZone(name: String)
+    case lap(number: Int, duration: TimeInterval, isBest: Bool)
+    case towRun(number: Int, duration: TimeInterval)
 
     public var message: String {
         switch self {
@@ -224,16 +249,33 @@ public enum RideAlert: Hashable, Sendable {
         case .possibleFall: "Possible fall, location marked"
         case .highHeartRate: "Heart rate is high"
         case .jump(let airtime): String(format: "Jump! %.1fs air", airtime)
+        case .slowZone(let name): "Slow down: \(name)"
+        case .lap(let number, let duration, let isBest): "\(isBest ? "Best lap!" : "Lap \(number)") \(Format.lap(duration))"
+        case .towRun(let number, let duration): "Run \(number): \(Format.duration(duration))"
         }
     }
 
     public var isWarning: Bool {
-        if case .jump = self { return false }
-        return true
+        switch self {
+        case .jump, .lap, .towRun: false
+        default: true
+        }
     }
 }
 
 // MARK: - Settings
+
+public enum RideMode: String, Codable, CaseIterable, Sendable {
+    case free, laps, tow
+
+    public var name: String {
+        switch self {
+        case .free: "Free ride"
+        case .laps: "Lap racing"
+        case .tow: "Tow"
+        }
+    }
+}
 
 public struct Craft: Codable, Hashable, Sendable {
     public var name = "My Ski"
@@ -267,10 +309,49 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var sunsetAlert = true
     public var jumpHaptics = true
     public var autoWaterLock = true
+    public var mode = RideMode.free
+    public var slowZones: [SlowZone] = []
+    public var courses: [Course] = []
+    /// Course to race next; nil to mark a new line on the water.
+    public var courseID: UUID?
+    public var service = ServiceLog()
     /// Newest wins when the phone and watch disagree.
     public var modified = Date.distantPast
 
     public init() {}
+
+    public var course: Course? { courses.first { $0.id == courseID } }
+
+    /// Keeps the course just ridden, with any new best lap, and selects it for next time.
+    public mutating func keep(_ course: Course) {
+        if let index = courses.firstIndex(where: { $0.id == course.id }) {
+            let known = courses[index].best
+            courses[index] = course
+            if let known, known.duration < course.best?.duration ?? .infinity { courses[index].best = known }
+        } else {
+            courses.append(course)
+        }
+        courseID = course.id
+    }
+
+    /// Reads saved settings, filling anything a previous version didn't have from the defaults.
+    public static func decode(_ data: Data) throws -> RideSettings {
+        func merge(_ saved: Any, over base: Any) -> Any {
+            guard let saved = saved as? [String: Any], let base = base as? [String: Any] else { return saved }
+            return base.merging(saved) { merge($1, over: $0) }
+        }
+        let defaults = try JSONSerialization.jsonObject(with: RideStore.encoder().encode(RideSettings()))
+        let merged = try merge(JSONSerialization.jsonObject(with: data), over: defaults)
+        return try RideStore.decoder().decode(RideSettings.self, from: JSONSerialization.data(withJSONObject: merged))
+    }
+
+    /// Combines this device's settings with the other's: newest wins, but neither device's engine hours are lost.
+    public func merged(with other: RideSettings) -> RideSettings {
+        var result = other.modified > modified ? other : self
+        result.service.phoneHours = max(service.phoneHours, other.service.phoneHours)
+        result.service.watchHours = max(service.watchHours, other.service.watchHours)
+        return result
+    }
 
     /// 0-to-X sprint targets suited to the chosen units: 30/50 mph, 50/80 km/h or 25/45 kn.
     public var launchTargets: [Double] { Self.launchTargets(for: units) }

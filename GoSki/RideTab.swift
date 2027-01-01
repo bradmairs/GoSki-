@@ -34,6 +34,13 @@ private struct StartView: View {
         ScrollView {
             VStack(spacing: 16) {
                 hero
+                if model.settings.service.status(at: .now) != .fine {
+                    NavigationLink { ServiceView() } label: {
+                        Label(model.settings.service.message(at: .now), systemImage: "wrench.adjustable.fill")
+                            .font(.headline).foregroundStyle(model.settings.service.color)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding().glassCard()
+                    }
+                }
                 HealthCard()
                 ConditionsCard()
 
@@ -67,6 +74,7 @@ private struct StartView: View {
                 Text("Ready to ride?").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
             }
             Spacer(minLength: 30)
+            ModePicker()
             Button {
                 run { try await model.health.startOnWatch() }
             } label: {
@@ -132,9 +140,11 @@ struct LiveView: View {
                 }
                 .frame(maxWidth: 340)
                 .aspectRatio(1, contentMode: .fit)
+                .overlay(alignment: .bottom) { SlowZoneBadge(live: live).padding(.bottom, 48) }
                 // The dial is open at the bottom.
                 .padding(.bottom, -44)
 
+                if live.mode != .free { ModeStats(live: live, isRemote: isRemote).padding().glassCard() }
                 HStack(spacing: 16) {
                     if !isRemote {
                         DirectionArrow(bearing: live.bearing(to: target), facing: facing, color: live.overboard == nil ? Style.accent : Style.danger)

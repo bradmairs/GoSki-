@@ -5,11 +5,14 @@ import WatchKit
 /// Pages scroll with the Digital Crown, which works with wet hands when the touchscreen doesn't.
 struct RideView: View {
     @Environment(AppModel.self) private var model
-    @State private var page = ["stats": 1, "nav": 2, "controls": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var page = ["stats": 1, "nav": 2, "controls": 3, "laps": 4, "tow": 4][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         TabView(selection: $page) {
             SpeedPage().containerBackground(Style.accent.gradient.opacity(0.35), for: .tabView).tag(0)
+            if model.recorder.snapshot.mode != .free {
+                ModePage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView).tag(4)
+            }
             StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView).tag(1)
             NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView).tag(2)
             ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView).tag(3)
@@ -46,9 +49,13 @@ private struct SpeedPage: View {
                     .lineLimit(1)
                     .contentTransition(.numericText(value: live.speed))
                     .animation(.smooth, value: live.speed)
-                Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
-                    .font(.caption.bold())
-                    .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
+                if live.slowZone != nil, !live.isPaused {
+                    SlowZoneBadge(live: live).frame(maxWidth: 110).padding(.top, 6)
+                } else {
+                    Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
+                        .font(.caption.bold())
+                        .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
+                }
             }
         }
         .padding(.bottom, 30)
@@ -80,6 +87,14 @@ private struct SpeedPage: View {
                 .padding(.top, 20)
                 .ignoresSafeArea()
         }
+    }
+}
+
+private struct ModePage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ModeStats(live: model.recorder.snapshot).padding(.horizontal, 6)
     }
 }
 

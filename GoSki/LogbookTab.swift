@@ -3,7 +3,8 @@ import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = ["detail", "charts"].contains(AppModel.demoScreen) ? AppModel.shared.rides.prefix(1).map(\.id) : []
+    @State private var path = ["detail", "charts", "replay", "lapresults"].contains(AppModel.demoScreen)
+        ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -61,6 +62,7 @@ struct RideDetailView: View {
     @State private var gpx: URL?
     @State private var failed = false
     @State private var isEditing = false
+    @State private var isReplaying = AppModel.demoScreen == "replay"
 
     var body: some View {
         ScrollView {
@@ -81,6 +83,7 @@ struct RideDetailView: View {
                 ToolbarItemGroup {
                     Button("Edit", systemImage: "pencil") { isEditing = true }
                     Menu("Share", systemImage: "square.and.arrow.up") {
+                        Button("Replay video", systemImage: "film") { isReplaying = true }.disabled(ride.track.count < 2)
                         ShareCardLink(ride: ride, units: model.settings.units)
                         if let gpx { ShareLink("GPX file", item: gpx) }
                     }
@@ -94,6 +97,9 @@ struct RideDetailView: View {
                     model.update($0)
                 }
             }
+        }
+        .sheet(isPresented: Binding { isReplaying && ride != nil } set: { isReplaying = $0 }) {
+            if let ride { ReplayView(ride: ride) }
         }
         .task { await load() }
     }
@@ -129,6 +135,8 @@ struct RideDetailView: View {
                 RideCharts(points: chart, start: summary.start, units: units, selection: $selection).padding().glassCard()
             }
             if !summary.notes.isEmpty { Text(summary.notes) }
+            if !(summary.laps ?? []).isEmpty { section("Laps") { ModeResults(summary: summary) } }
+            if !(summary.towRuns ?? []).isEmpty { section("Tow runs") { ModeResults(summary: summary) } }
             SummaryTiles(summary: summary)
 
             if summary.averageHeartRate != nil {

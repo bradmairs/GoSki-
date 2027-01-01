@@ -42,12 +42,16 @@ struct RootView: View {
                 RideView()
             } else if AppModel.demoScreen == "logbook" {
                 NavigationStack { LogbookView() }
-            } else if AppModel.demoScreen == "summary", let ride = model.rides.first {
+            } else if AppModel.demoScreen == "summary", let ride = model.rides.first(where: { $0.laps == nil }) {
                 NavigationStack { SummaryView(summary: ride) }
-            } else if AppModel.demoScreen == "charts", let ride = model.rides.first {
+            } else if AppModel.demoScreen == "charts", let ride = model.rides.first(where: { $0.laps == nil }) {
                 NavigationStack { ChartsDemo(summary: ride) }
             } else if AppModel.demoScreen == "ski" {
                 NavigationStack { SkiView() }
+            } else if AppModel.demoScreen == "zones" {
+                NavigationStack { List { SlowZoneRows() }.navigationTitle("Slow zones") }
+            } else if AppModel.demoScreen == "service" {
+                NavigationStack { ServiceView() }
             } else if AppModel.demoScreen == "records" {
                 NavigationStack { RecordsView() }
             } else if AppModel.demoScreen == "conditions" {

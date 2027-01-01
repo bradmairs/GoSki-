@@ -24,6 +24,14 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Logbook and personal records
 - Share a ride card (route shape only, no map) or a GPX file
 
+- Replay video of the route with speed and jumps (iPhone), with or without the map
+
+**Ride types and upkeep**
+- Slow zones: circles on the map with their own limit; the watch buzzes every few seconds while you're over it
+- Lap racing: set a start line as you cross it, then see each lap live against your best
+- Tow: counts wakeboard and tube runs automatically, with time and speed
+- Service log: counts engine hours and reminds you by hours or months
+
 **Apple Health and Fitness**
 - Rides are saved as Water Sports workouts with route, speed, calories and, from the watch, heart rate
 - iPhone start screen shows today's Activity rings
@@ -55,7 +63,7 @@ New files added to these folders are picked up by Xcode automatically.
 
 ## Know before you rely on it
 
-- Jump, fall and turn thresholds (`Detectors.swift`) come from physics and simulated rides. They need tuning with real ones.
+- Jump, fall, turn and tow thresholds (`Detectors.swift`, `Tow.swift`) come from physics and simulated rides. They need tuning with real ones.
 - Fuel is an estimate from speed. It doesn't read the ski's gauge.
 - PWC Tracker marks positions; it does not call for help. It is not safety equipment.
 - Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent. Get a paid plan or switch to WeatherKit before charging for the app.
