@@ -3,7 +3,7 @@ import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = ["detail", "charts", "graphs", "map", "replay", "lapresults"].contains(AppModel.demoScreen)
+    @State private var path = ["detail", "charts", "graphs", "map", "replay", "lapresults", "compare"].contains(AppModel.demoScreen)
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
     @State private var ski = AppModel.demoScreen == "filter" ? AppModel.shared.settings.skis.last?.id : nil
 
@@ -83,6 +83,7 @@ struct RideDetailView: View {
     @State private var gpx: URL?
     @State private var failed = false
     @State private var isEditing = false
+    @State private var isComparing = AppModel.demoScreen == "compare"
     @State private var isReplaying = AppModel.demoScreen == "replay"
 
     var body: some View {
@@ -102,6 +103,7 @@ struct RideDetailView: View {
         .toolbar {
             if let ride {
                 ToolbarItemGroup {
+                    Button("Compare", systemImage: "arrow.left.arrow.right") { isComparing = true }.disabled(ride.track.count < 2)
                     Button("Edit", systemImage: "pencil") { isEditing = true }
                     Menu("Share", systemImage: "square.and.arrow.up") {
                         Button("Replay video", systemImage: "film") { isReplaying = true }.disabled(ride.track.count < 2)
@@ -122,7 +124,10 @@ struct RideDetailView: View {
         .sheet(isPresented: Binding { isReplaying && ride != nil } set: { isReplaying = $0 }) {
             if let ride { ReplayView(ride: ride) }
         }
-        .task { await load() }
+        .navigationDestination(isPresented: Binding { isComparing && ride != nil } set: { isComparing = $0 }) {
+            if let ride { CompareView(ride: ride) }
+        }
+        .task { if ride == nil { await load() } }
     }
 
     private func load() async {
