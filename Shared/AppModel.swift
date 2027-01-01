@@ -2,6 +2,9 @@ import CloudKit
 import Foundation
 import GoSkiKit
 import Observation
+#if os(watchOS)
+import WidgetKit
+#endif
 #if os(iOS)
 import UIKit
 #endif
@@ -11,7 +14,9 @@ import UIKit
 final class AppModel {
     static let shared = AppModel()
 
-    private(set) var rides: [RideSummary] = []
+    private(set) var rides: [RideSummary] = [] {
+        didSet { updateWatchFace() }
+    }
     private(set) var watchLive: LiveSnapshot?
     var errorMessage: String?
     /// A finished ride waiting for the rider to save or discard it.
@@ -46,6 +51,7 @@ final class AppModel {
     @ObservationIgnored private var isStampingSettings = false
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
     @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
+    @ObservationIgnored private var shownGlance: RideGlance?
 
     /// With `-demo`, `-screen <name>` opens straight to that screen.
     static let demoScreen = ProcessInfo.processInfo.arguments.contains("-demo") ? UserDefaults.standard.string(forKey: "screen") : nil
@@ -123,6 +129,7 @@ final class AppModel {
             }
         } else {
             connectSync()
+            updateWatchFace()
             Task(priority: .utility) { await recountTurns() }
             // A position left behind by a ride that ended offline or in a crash.
             if !settings.isSharing(at: .now) || interrupted == nil { Task { await group.stopSharing() } }
@@ -194,6 +201,7 @@ final class AppModel {
 
     func endRide() {
         pendingRide = recorder.finish()
+        updateWatchFace()
         setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
         if let pendingRide { checkpoint(Checkpoint(finished: pendingRide)) }
@@ -339,6 +347,18 @@ final class AppModel {
         }
     }
 
+    /// Keeps the complications up to date, without asking watchOS for more redraws than it allows.
+    private func updateWatchFace() {
+        #if os(watchOS)
+        guard !Self.isDemo else { return }
+        let glance = RideGlance(live: recorder.isActive ? recorder.snapshot : nil, rides: rides, units: settings.units, at: .now)
+        guard glance.needsRedraw(after: shownGlance) else { return }
+        shownGlance = glance
+        GlanceStore.save(glance)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
+
     // MARK: Logbook
 
     /// Adds or replaces one ride, without reading every file again.
@@ -426,6 +446,7 @@ final class AppModel {
         }
         #if os(watchOS)
         recorder.onSnapshot = { [weak self] live in
+            self?.updateWatchFace()
             self?.sync.send(live: live)
             self?.shareIfWanted(live)
         }
@@ -481,6 +502,7 @@ final class AppModel {
             isStampingSettings = false
             sync.send(settings: settings)
         }
+        if old.units != settings.units { updateWatchFace() }
         // The made-up skis and zones must not replace real ones.
         if !Self.isDemo, let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
     }
