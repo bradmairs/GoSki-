@@ -68,43 +68,67 @@ struct HeldGMeter {
 }
 
 /// Groups a sustained one-way heading change into a single turn.
+/// Looks at the swing over a few seconds: GPS headings wobble, and one slow second mustn't cancel a wide turn.
 struct TurnDetector {
-    static let minRate = 10.0      // degrees per second
+    static let startRate = 6.0     // degrees per second
+    static let endRate = 3.0
     static let minAngle = 60.0
     static let minSpeed = 3.5
     static let maxGap = 3.0
+    static let window = 3.0
 
-    private var last: (time: Date, course: Double)?
-    private var current: Turn?
+    /// `heading` keeps counting past 360, so a full circle is a change of 360.
+    private typealias Reading = (time: Date, heading: Double, speed: Double)
+    private var recent: [Reading] = []
+    private var start: Reading?
+    private var direction = 1.0
+    /// The furthest round so far.
+    private var reached = 0.0
+    private var peakLateralG = 0.0
 
     mutating func ingest(time: Date, course: Double?, speed: Double) -> Turn? {
-        guard let course, speed >= Self.minSpeed else {
-            last = nil
+        guard let course, speed >= Self.minSpeed else { return finish() }
+        guard let last = recent.last else {
+            recent = [(time, course, speed)]
+            return nil
+        }
+        let dt = time.timeIntervalSince(last.time)
+        guard dt > 0, dt <= Self.maxGap else {
+            defer { recent = [(time, course, speed)] }
             return finish()
         }
-        defer { last = (time, course) }
-        guard let last else { return nil }
-        let dt = time.timeIntervalSince(last.time)
-        guard dt > 0, dt <= Self.maxGap else { return finish() }
+        let now = (time: time, heading: last.heading + Angle.difference(from: Angle.normalized(last.heading), to: course), speed: speed)
+        recent.append(now)
+        recent.removeAll { time.timeIntervalSince($0.time) > Self.window }
+        let first = recent[0]
+        let span = time.timeIntervalSince(first.time)
+        // Two readings alone are mostly wobble.
+        guard recent.count >= 3 || span >= Self.window * 0.6 else { return nil }
+        let rate = (now.heading - first.heading) / span
 
-        let change = Angle.difference(from: last.course, to: course)
-        let rate = change / dt
-        guard abs(rate) >= Self.minRate else { return finish() }
-
-        var done: Turn?
-        if let current, (current.angle > 0) != (change > 0) { done = finish() }
-        let lateralG = speed * abs(rate).radians / 9.80665
-        var turn = current ?? Turn(time: last.time, angle: 0, peakLateralG: 0, entrySpeed: speed)
-        turn.angle += change
-        turn.peakLateralG = max(turn.peakLateralG, lateralG)
-        current = turn
-        return done
+        if let start {
+            reached = max(reached, direction * (now.heading - start.heading))
+            if rate * direction < Self.endRate {
+                let turn = finish()
+                // The next turn starts from here, not inside this one.
+                recent = [now]
+                return turn
+            }
+        } else if abs(rate) >= Self.startRate {
+            start = first
+            direction = rate < 0 ? -1 : 1
+            reached = abs(now.heading - first.heading)
+        } else {
+            return nil
+        }
+        peakLateralG = max(peakLateralG, speed * abs(rate).radians / 9.80665)
+        return nil
     }
 
     mutating func finish() -> Turn? {
-        defer { current = nil }
-        guard let current, abs(current.angle) >= Self.minAngle else { return nil }
-        return current
+        defer { self = TurnDetector() }
+        guard let start, reached >= Self.minAngle else { return nil }
+        return Turn(time: start.time, angle: direction * reached, peakLateralG: peakLateralG, entrySpeed: start.speed)
     }
 }
 
