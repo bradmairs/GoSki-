@@ -128,6 +128,9 @@ struct TurnDetector {
         return done
     }
 
+    /// The turn being made right now, once it's far enough round to count.
+    var inProgress: Turn? { current.flatMap(Self.turn) }
+
     mutating func finish() -> Turn? {
         defer {
             raw = []
@@ -139,7 +142,10 @@ struct TurnDetector {
 
     private mutating func close() -> Turn? {
         defer { current = nil }
-        guard let current else { return nil }
+        return inProgress
+    }
+
+    private static func turn(_ current: (start: Sample, furthest: Sample, direction: Double, peakLateralG: Double)) -> Turn? {
         let angle = current.furthest.heading - current.start.heading
         guard angle * current.direction >= Self.minAngle else { return nil }
         return Turn(time: current.start.time, angle: angle, peakLateralG: current.peakLateralG, entrySpeed: current.start.speed)

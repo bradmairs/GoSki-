@@ -59,6 +59,9 @@ final class TurnTests: XCTestCase {
             place = place.moved(metres: 14, bearing: course)
             engine.ingest(LocationFix(time: start.addingTimeInterval(Double(i) * 1.01), coordinate: place, speed: 20, course: course, horizontalAccuracy: 5))
         }
+        // Still circling: shown live, then saved as the same turn rather than a second one.
+        let live = engine.snapshot(at: start.addingTimeInterval(79))
+        XCTAssertEqual([live.turnCount, live.donutCount], [1, 2])
         let summary = engine.ride(endingAt: start.addingTimeInterval(79)).summary
         XCTAssertEqual(summary.turns.count, 1)
         XCTAssertEqual(summary.donuts, 2)

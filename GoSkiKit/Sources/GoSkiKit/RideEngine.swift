@@ -254,8 +254,10 @@ public final class RideEngine {
         s.activeEnergy = summary.activeEnergy
         s.jumpCount = summary.jumps.count
         s.lastJump = summary.jumps.last
-        s.turnCount = summary.turns.count
-        s.donutCount = summary.donuts
+        // Counts the turn being made too, so donuts add up as they're ridden.
+        let turning = turnDetector.inProgress
+        s.turnCount = summary.turns.count + (turning == nil ? 0 : 1)
+        s.donutCount = summary.donuts + (turning?.donuts ?? 0)
         s.maxG = summary.heldG ?? 0
         s.fuelRemaining = startingFuel - summary.fuelUsed
         s.fuelFraction = settings.craft.tankCapacity > 0 ? s.fuelRemaining / settings.craft.tankCapacity : 0
