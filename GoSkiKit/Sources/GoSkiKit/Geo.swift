@@ -9,6 +9,11 @@ public struct Coordinate: Codable, Hashable, Sendable {
         self.longitude = longitude
     }
 
+    public var mapsURL: URL {
+        let at = String(format: "%.5f,%.5f", latitude, longitude)
+        return URL(string: "https://maps.apple.com/?ll=\(at)&q=\(at)")!
+    }
+
     static let earthRadius = 6_371_000.0
 
     public func distance(to other: Coordinate) -> Double {

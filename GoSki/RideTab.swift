@@ -164,6 +164,10 @@ struct LiveView: View {
                 .padding()
                 .glassCard()
 
+                if let position = live.position {
+                    PositionShareLink(position: position).font(.headline).frame(maxWidth: .infinity, minHeight: 48).glassCard()
+                }
+
                 if !isRemote { controls }
             }
             .padding()

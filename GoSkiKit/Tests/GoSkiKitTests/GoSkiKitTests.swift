@@ -11,6 +11,10 @@ final class GeoTests: XCTestCase {
         XCTAssertEqual(dock.bearing(to: there), 135, accuracy: 0.1)
     }
 
+    func testMapsURL() {
+        XCTAssertEqual(dock.mapsURL.absoluteString, "https://maps.apple.com/?ll=25.76000,-80.14000&q=25.76000,-80.14000")
+    }
+
     func testAngleDifferenceWrapsThroughNorth() {
         XCTAssertEqual(Angle.difference(from: 350, to: 10), 20)
         XCTAssertEqual(Angle.difference(from: 10, to: 350), -20)

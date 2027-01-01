@@ -107,7 +107,12 @@ private struct NavigationPage: View {
                 .foregroundStyle(live.overboard == nil ? Style.accent : Style.danger)
             DirectionArrow(bearing: live.bearing(to: target), facing: recorder.facing, color: live.overboard == nil ? Style.accent : Style.danger)
                 .frame(maxHeight: 70)
-            Text(live.distance(to: target).map(model.settings.units.distanceText) ?? "–").font(.title3.bold().monospacedDigit())
+            HStack {
+                Text(live.distance(to: target).map(model.settings.units.distanceText) ?? "–").font(.title3.bold().monospacedDigit())
+                if let position = live.position {
+                    PositionShareLink(position: position).labelStyle(.iconOnly).font(.title3).buttonStyle(.plain).foregroundStyle(Style.accent)
+                }
+            }
             if live.overboard != nil {
                 Button("Everyone's safe") { recorder.clearOverboard() }.tint(.green)
             } else {

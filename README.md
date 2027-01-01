@@ -10,6 +10,7 @@ A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the ph
 - Turns, donuts, lateral G, and 0–30 / 0–50 mph launch times (or the km/h and knot equivalents)
 - Arrow and distance back to launch
 - **Overboard** button that marks the spot and points back to it; a hard impact followed by a sudden stop marks it automatically
+- Send your current position as a Maps link (a snapshot, not live tracking)
 - Fuel estimate based on your ski's burn rate, with a warning once a third is used
 - Alerts for speed, distance from launch, sunset and high heart rate
 - Water Lock when the ride starts, so spray can't press buttons
