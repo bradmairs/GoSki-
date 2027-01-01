@@ -49,4 +49,18 @@ final class TurnTests: XCTestCase {
         engine.ingest(LocationFix(time: start.addingTimeInterval(10), coordinate: place.moved(metres: 56, bearing: 90), speed: 0, course: -1, horizontalAccuracy: 5))
         XCTAssertEqual(engine.snapshot(at: start.addingTimeInterval(10)).turnCount, 1)
     }
+
+    /// Two circles as a phone recorded them: headings arrive in steps and readings are slightly over a second apart. Counted as nothing before.
+    func testCirclesWithSteppedHeadingsAndDriftingTimesCount() throws {
+        let engine = RideEngine(settings: RideSettings(), source: .phone, start: start)
+        var place = Coordinate(latitude: 25.76, longitude: -80.14)
+        for i in 0..<78 {
+            let course = Angle.normalized(Double((i + 1) / 3) * 30)
+            place = place.moved(metres: 14, bearing: course)
+            engine.ingest(LocationFix(time: start.addingTimeInterval(Double(i) * 1.01), coordinate: place, speed: 20, course: course, horizontalAccuracy: 5))
+        }
+        let summary = engine.ride(endingAt: start.addingTimeInterval(79)).summary
+        XCTAssertEqual(summary.turns.count, 1)
+        XCTAssertEqual(summary.donuts, 2)
+    }
 }

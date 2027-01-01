@@ -26,6 +26,13 @@ private func engine(_ mode: RideMode = .free, _ change: (inout RideSettings) -> 
 }
 
 final class SlowZoneTests: XCTestCase {
+    func testHoveringAroundTheLimitDoesNotBuzzNonStop() {
+        var monitor = SlowZoneMonitor()
+        let zones = [SlowZone(name: "Marina", center: dock, radius: 100, limit: 3)]
+        let warnings = (0..<17).filter { monitor.ingest(time: t0.addingTimeInterval(Double($0)), place: dock, speed: $0 % 2 == 0 ? 3.1 : 2.9, zones: zones).warn }
+        XCTAssertEqual(warnings, [0, 8, 16])
+    }
+
     func testBuzzesRepeatedlyWhileSpeedingInsideOnly() {
         let zone = SlowZone(name: "Marina", center: dock.moved(metres: 500, bearing: 90), radius: 100, limit: 3)
         let e = engine { $0.slowZones = [zone] }
