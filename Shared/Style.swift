@@ -113,12 +113,12 @@ struct ZoneBars: View {
         VStack(spacing: 6) {
             ForEach(Array(seconds.enumerated()), id: \.offset) { i, value in
                 HStack {
-                    Text("Z\(i + 1)").font(.caption.bold()).frame(width: 24, alignment: .leading)
+                    Text("Z\(i + 1)").font(.caption.bold().monospacedDigit()).lineLimit(1).fixedSize()
                     GeometryReader { box in
                         Capsule().fill(Style.zones[i]).frame(width: value > 0 ? max(4, box.size.width * value / longest) : 0)
                     }
                     .frame(height: 8)
-                    Text(Format.duration(value)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Text(Format.duration(value)).font(.caption).monospacedDigit().lineLimit(1).fixedSize().foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(HeartRateZones.names[i]) zone, \(Format.duration(value))")

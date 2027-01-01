@@ -32,6 +32,8 @@ struct RideCharts: View {
                 Text("No heart rate was recorded on this ride.").font(.caption).foregroundStyle(.secondary)
             }
         }
+        // Beyond this the labels would leave no room for the graph itself.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private var readout: some View {
@@ -83,16 +85,16 @@ struct RideCharts: View {
                 AxisMarks(values: time.marks) { mark in
                     AxisGridLine()
                     if showsTime, let seconds = mark.as(Double.self) {
-                        AxisValueLabel { Text("\(Int(seconds / time.secondsPerUnit))").monospacedDigit() }
+                        AxisValueLabel { Text("\(Int(seconds / time.secondsPerUnit))").monospacedDigit().lineLimit(1).fixedSize() }
                     }
                 }
             }
             .chartYAxis {
-                // Fixed-width labels keep the two plots exactly the same width, so their times line up.
+                // The same width on every label keeps the two plots exactly as wide as each other, so their times line up.
                 AxisMarks(position: .leading, values: axis.marks) { mark in
                     AxisGridLine()
                     if let number = mark.as(Double.self) {
-                        AxisValueLabel { Text("\(Int(number))").monospacedDigit().frame(width: 28, alignment: .trailing) }
+                        AxisValueLabel { AxisNumber(value: Int(number)) }
                     }
                 }
             }
@@ -104,6 +106,21 @@ struct RideCharts: View {
             .frame(height: height)
             if showsTime { Text("Time (\(time.unit))").font(.caption2).foregroundStyle(.secondary) }
         }
+    }
+}
+
+/// A graph label with room for three digits at any text size, never wrapped.
+private struct AxisNumber: View {
+    let value: Int
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Text("000").hidden()
+            Text("\(value)")
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -119,6 +136,7 @@ struct SpeedLegend: View {
             Text("\(Int(units.speed(ride.summary.topSpeed).rounded())) \(units.speedLabel)")
         }
         .font(.caption.monospacedDigit())
+        .lineLimit(1)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Route colours run from blue for slowest to red for fastest")
