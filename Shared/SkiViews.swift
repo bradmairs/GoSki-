@@ -129,3 +129,37 @@ struct SkiForm: View {
         #endif
     }
 }
+
+/// Narrows a list of rides to one ski. Only there once rides have been on more than one.
+struct SkiFilter: View {
+    @Environment(AppModel.self) private var model
+    @Binding var skiID: UUID?
+
+    var body: some View {
+        let used = Set(model.rides.map(model.settings.skiID(of:)))
+        let skis = model.settings.skis.filter { used.contains($0.id) }
+        if skis.count > 1 {
+            let picker = Picker("Jet ski", selection: $skiID) {
+                Text("All jet skis").tag(UUID?.none)
+                ForEach(skis) { Text($0.name).tag(UUID?.some($0.id)) }
+            }
+            #if os(iOS)
+            Menu("Show one jet ski", systemImage: skiID == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+                picker.pickerStyle(.inline)
+            }
+            #else
+            picker
+            #endif
+        }
+    }
+}
+
+extension AppModel {
+    func rides(on skiID: UUID?) -> [RideSummary] {
+        let all = rides
+        guard let skiID else { return all }
+        let found = all.filter { settings.skiID(of: $0) == skiID }
+        // Its last ride was deleted or moved, and the filter went with it.
+        return found.isEmpty ? all : found
+    }
+}

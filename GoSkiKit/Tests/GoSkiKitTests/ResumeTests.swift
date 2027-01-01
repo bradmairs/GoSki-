@@ -103,6 +103,18 @@ final class ResumeTests: XCTestCase {
         XCTAssertNotNil(live.overboard)
     }
 
+    func testCaloriesAddUpWithANewWorkout() throws {
+        let first = RideEngine(settings: RideSettings(), source: .watch, start: t0)
+        ride(first, 0..<60)
+        first.update(activeEnergy: 50)
+        let saved = first.checkpoint(at: t0.addingTimeInterval(60))
+        for (hasWorkout, total) in [(true, 70.0), (false, 120)] {
+            let second = try XCTUnwrap(RideEngine(resuming: saved, settings: RideSettings(), at: t0.addingTimeInterval(70), hasWorkout: hasWorkout))
+            second.update(activeEnergy: 70)
+            XCTAssertEqual(second.ride(endingAt: t0.addingTimeInterval(80)).summary.activeEnergy, total)
+        }
+    }
+
     func testWhenNotToCarryOn() {
         let engine = RideEngine(settings: RideSettings(), source: .watch, start: t0)
         ride(engine, 0..<60)

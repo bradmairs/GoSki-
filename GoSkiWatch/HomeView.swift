@@ -181,11 +181,12 @@ struct SettingsView: View {
 
 struct LogbookView: View {
     @Environment(AppModel.self) private var model
-    @State private var ski: UUID?
+    @State private var skiID: UUID?
 
     var body: some View {
-        let rides = model.rides(on: ski)
+        let rides = model.rides(on: skiID)
         List {
+            SkiFilter(skiID: $skiID)
             if !model.sync.unconfirmed.isEmpty, model.sync.isCounterpartInstalled {
                 Button {
                     model.syncRides()
@@ -199,7 +200,6 @@ struct LogbookView: View {
                 }
                 .disabled(model.sync.isSending)
             }
-            SkiFilterPicker(ski: $ski)
             ForEach(rides) { ride in
                 NavigationLink(value: ride) {
                     VStack(alignment: .leading) {

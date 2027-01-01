@@ -141,7 +141,7 @@ final class RideRecorder: NSObject {
             }
         }
         #endif
-        guard let engine = RideEngine(resuming: checkpoint, settings: settings, at: .now) else { return false }
+        guard let engine = RideEngine(resuming: checkpoint, settings: settings, at: .now, hasWorkout: hasWorkout) else { return false }
         if settings.emergencyCheck, checkpoint.progress?.hasFallen == true { rescue.fell(at: .now) }
         record(with: engine, attempts: checkpoint.progress?.attempts ?? 0)
         // The workout may have been paused or resumed since the ride was last written down.

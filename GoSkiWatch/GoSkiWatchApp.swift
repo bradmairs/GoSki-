@@ -74,7 +74,7 @@ struct RootView: View {
             } else if AppModel.demoScreen == "emergency" {
                 NavigationStack { EmergencySettings() }
             } else if AppModel.demoScreen == "season" {
-                NavigationStack { SeasonView() }
+                NavigationStack { SeasonDemo() }
             } else if AppModel.demoScreen == "conditions" {
                 NavigationStack { ConditionsView() }
             } else {

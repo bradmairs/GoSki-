@@ -3,23 +3,24 @@ import SwiftUI
 
 struct RecordsTab: View {
     @Environment(AppModel.self) private var model
-    @State private var ski: UUID?
+
+    @State private var skiID: UUID?
 
     var body: some View {
         let units = model.settings.units
-        let bests = PersonalBests(model.rides(on: ski), units: units)
+        let rides = model.rides(on: skiID)
+        let bests = PersonalBests(rides, units: units)
         NavigationStack {
             List {
                 Group {
-                    SkiFilterPicker(ski: $ski)
                     if bests.rideCount > 0 {
-                        NavigationLink { SeasonView(ski: ski) } label: { Label("Season totals", systemImage: "calendar") }
                         Section("All time") {
                             LabeledContent("Rides", value: "\(bests.rideCount)")
                             LabeledContent("Distance", value: units.distanceText(bests.totalDistance))
                             LabeledContent("Time on the water", value: Format.duration(bests.totalDuration))
                             LabeledContent("Jumps", value: "\(bests.totalJumps)")
                         }
+                        Section("Seasons") { SeasonRows(rides: rides) }
                         Section("Personal bests") {
                             record("Top speed", "gauge.with.needle", bests.topSpeed) { units.speedText($0.topSpeed) }
                             record("Fastest 10 seconds", "stopwatch", bests.bestTenSeconds) { units.speedText($0.bestTenSeconds) }
@@ -42,6 +43,7 @@ struct RecordsTab: View {
             .scrollContentBackground(.hidden)
             .background(OceanBackground())
             .navigationTitle("Records")
+            .toolbar { SkiFilter(skiID: $skiID) }
             .navigationDestination(for: UUID.self) { RideDetailView(id: $0) }
         }
     }

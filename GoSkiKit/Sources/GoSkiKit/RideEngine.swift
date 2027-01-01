@@ -45,6 +45,7 @@ public final class RideEngine {
     private var heartRateSeconds = 0.0
 
     private var startingFuel: Double
+    private var earlierEnergy = 0.0
     private var alerts: [RideAlert] = []
     private var raised: Set<RideAlert> = []
 
@@ -65,7 +66,7 @@ public final class RideEngine {
 
     /// Carries on a ride that was cut off when the app stopped. Short gaps are bridged: the clock kept running and the
     /// next position shows how far the ski went. After a longer one the ride goes on as after a pause.
-    public convenience init?(resuming checkpoint: Checkpoint, settings: RideSettings, at now: Date) {
+    public convenience init?(resuming checkpoint: Checkpoint, settings: RideSettings, at now: Date, hasWorkout: Bool = true) {
         guard let progress = checkpoint.progress else { return nil }
         let (saved, track) = (checkpoint.ride.summary, checkpoint.ride.track)
         var settings = settings
@@ -81,6 +82,8 @@ public final class RideEngine {
         roughnessSum = progress.roughnessSum
         roughnessCount = progress.roughnessCount
         accumulated = saved.activeDuration
+        // A new workout counts calories from nothing.
+        earlierEnergy = hasWorkout ? 0 : saved.activeEnergy ?? 0
         segment = progress.segment
         live.launchPoint = track.first?.coordinate
         live.position = track.last?.coordinate
@@ -265,7 +268,7 @@ public final class RideEngine {
     }
 
     public func update(activeEnergy kilocalories: Double) {
-        summary.activeEnergy = kilocalories
+        summary.activeEnergy = earlierEnergy + kilocalories
     }
 
     public func pause(at time: Date) {

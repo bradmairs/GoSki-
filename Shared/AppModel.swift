@@ -33,8 +33,12 @@ final class AppModel {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
     }
 
-    private var fuel: FuelGauge {
-        didSet { if !Self.isDemo, let data = try? RideStore.encoder().encode(fuel) { UserDefaults.standard.set(data, forKey: "fuelGauge") } }
+    private var fuel: FuelTanks {
+        didSet {
+            guard !Self.isDemo else { return }
+            UserDefaults.standard.set(fuel.levels, forKey: "fuelBySki")
+            UserDefaults.standard.set(fuel.setAt, forKey: "fuelSetAt")
+        }
     }
 
     /// Fuel in the chosen ski before the next ride.
@@ -61,10 +65,10 @@ final class AppModel {
     private init() {
         let defaults = UserDefaults.standard
         settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
-        // Older versions kept a level for each ski without a date and, before there was a choice of ski, just one.
-        fuel = defaults.data(forKey: "fuelGauge").flatMap { try? RideStore.decoder().decode(FuelGauge.self, from: $0) }
-            ?? FuelGauge(levels: defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
-                ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1], since: .now)
+        // Before there was a choice of ski there was one fuel level.
+        fuel = FuelTanks(levels: defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
+                            ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1],
+                         setAt: defaults.dictionary(forKey: "fuelSetAt") as? [String: Date] ?? [:])
         let health = HealthService()
         self.health = health
         recorder = RideRecorder(health: health)
@@ -98,6 +102,8 @@ final class AppModel {
             }
         }
         rides = store.summaries()
+        // Left over if the app closed in the middle of saving a ride that was carried on.
+        rides.flatMap { $0.replaces ?? [] }.forEach(retire)
         if let found = store.checkpoint() {
             if found.canResume(at: .now) { interrupted = found } else { file(found) }
         }
@@ -316,7 +322,7 @@ final class AppModel {
         updated.countHours(of: ride.summary)
         if let course = ride.summary.course { updated.keep(course) }
         settings = updated
-        fuel.burn(ride.summary, on: settings[ski: settings.skiID(of: ride.summary)])
+        fuel.use(ride.summary.fuelUsed, from: settings[ski: settings.skiID(of: ride.summary)])
     }
 
     /// Puts a ride on another ski, whether it's saved yet or not.
@@ -426,11 +432,24 @@ final class AppModel {
         rides.contains { $0.id.uuidString == id } || (UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []).contains(id)
     }
 
+    /// So that the other device doesn't send it again.
+    private func rememberDeleted(_ id: UUID) {
+        let deleted = UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []
+        if !Self.isDemo, !deleted.contains(id.uuidString) { UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey) }
+    }
+
+    /// Removes the first part of a ride that was carried on, now that the whole ride is saved.
+    private func retire(_ id: UUID) {
+        rememberDeleted(id)
+        guard rides.contains(where: { $0.id == id }) else { return }
+        try? store.delete(id)
+        rides.removeAll { $0.id == id }
+    }
+
     func delete(_ id: UUID) {
         do {
             try store.delete(id)
-            let deleted = UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []
-            UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey)
+            rememberDeleted(id)
         } catch {
             errorMessage = "Couldn't delete the ride: \(error.localizedDescription)"
             return
@@ -481,7 +500,15 @@ final class AppModel {
             if self.hasRide(ride.id.uuidString) { return true }
             var ride = ride
             ride.recountTurns()
-            return self.update(ride)
+            // Keep what was written here on the first part of a ride that was carried on.
+            let replaced = ride.summary.replaces ?? []
+            if let part = self.rides.first(where: { replaced.contains($0.id) }) {
+                ride.summary.title = part.title
+                ride.summary.notes = part.notes
+            }
+            guard self.update(ride) else { return false }
+            replaced.forEach(self.retire)
+            return true
         }
         sync.hasRide = { [weak self] in self?.hasRide($0) ?? false }
         sync.onLive = { [weak self] live in

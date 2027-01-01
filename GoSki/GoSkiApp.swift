@@ -30,7 +30,7 @@ struct ContentView: View {
             RideTab().tabItem { Label("Ride", systemImage: "water.waves") }.tag(0)
             LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }.tag(1)
             SwiftUI.Group {
-                if AppModel.demoScreen == "season" { NavigationStack { SeasonView() } } else { RecordsTab() }
+                if AppModel.demoScreen == "season" { NavigationStack { SeasonDemo() } } else { RecordsTab() }
             }
             .tabItem { Label("Records", systemImage: "trophy.fill") }.tag(2)
             SwiftUI.Group {

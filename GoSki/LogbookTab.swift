@@ -5,13 +5,12 @@ struct LogbookTab: View {
     @Environment(AppModel.self) private var model
     @State private var path = ["detail", "charts", "graphs", "map", "replay", "lapresults", "compare"].contains(AppModel.demoScreen)
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
-    @State private var ski = AppModel.demoScreen == "filter" ? AppModel.shared.settings.skis.last?.id : nil
+    @State private var skiID = AppModel.demoScreen == "filter" ? AppModel.shared.settings.skis.last?.id : nil
 
     var body: some View {
-        let rides = model.rides(on: ski)
+        let rides = model.rides(on: skiID)
         NavigationStack(path: $path) {
             List {
-                SkiFilterPicker(ski: $ski).listRowBackground(Color.white.opacity(0.06))
                 ForEach(rides) { ride in
                     NavigationLink(value: ride.id) { RideRow(ride: ride) }
                         .listRowBackground(Color.white.opacity(0.06))
@@ -26,6 +25,7 @@ struct LogbookTab: View {
             .scrollContentBackground(.hidden)
             .background(OceanBackground())
             .navigationTitle("Logbook")
+            .toolbar { SkiFilter(skiID: $skiID) }
             .navigationDestination(for: UUID.self) { RideDetailView(id: $0) }
         }
     }

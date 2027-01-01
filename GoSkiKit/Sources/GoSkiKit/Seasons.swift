@@ -1,44 +1,61 @@
 import Foundation
 
-/// Totals for a month or a year on the water.
-public struct RideTotals: Hashable, Identifiable, Sendable {
-    /// First moment of the month or year.
-    public var start: Date
-    public var rideCount = 0
+public struct RideTotals: Hashable, Sendable {
+    public var rides = 0
     public var duration: TimeInterval = 0
     public var distance = 0.0
     public var topSpeed = 0.0
-    public var id: Date { start }
-
-    init(start: Date) { self.start = start }
 
     mutating func add(_ ride: RideSummary) {
-        rideCount += 1
+        rides += 1
         duration += ride.activeDuration
         distance += ride.distance
         topSpeed = max(topSpeed, ride.topSpeed)
     }
 }
 
-/// One year, with a total for each of its months. Months without a ride are included, so a graph shows the gaps.
-public struct Season: Hashable, Identifiable, Sendable {
-    public var total: RideTotals
-    public var months: [RideTotals]
-    public var id: Date { total.start }
+/// A year of riding, month by month, split in winter so that a summer stays in one piece.
+public struct Season: Identifiable, Hashable, Sendable {
+    public struct Month: Identifiable, Hashable, Sendable {
+        /// The first moment of the month.
+        public let start: Date
+        public var totals = RideTotals()
+        public var id: Date { start }
+    }
 
-    /// Newest first. Only years with a ride.
-    public static func all(_ rides: [RideSummary], calendar: Calendar = .current) -> [Season] {
-        let years = Dictionary(grouping: rides) { calendar.dateInterval(of: .year, for: $0.start)?.start ?? $0.start }
-        return years.map { year, rides in
-            var season = Season(total: RideTotals(start: year), months: (0..<12).compactMap {
-                calendar.date(byAdding: .month, value: $0, to: year).map(RideTotals.init(start:))
-            })
-            for ride in rides {
-                season.total.add(ride)
-                let month = calendar.component(.month, from: ride.start) - 1
-                if season.months.indices.contains(month) { season.months[month].add(ride) }
-            }
-            return season
-        }.sorted { $0.id > $1.id }
+    public let start: Date
+    /// "2026/27", or "2026" where summer falls inside one calendar year.
+    public let name: String
+    public private(set) var totals = RideTotals()
+    /// All twelve, in order, ridden or not.
+    public private(set) var months: [Month]
+    public var id: Date { start }
+
+    /// Newest first, leaving out years without rides.
+    public static func all(_ rides: [RideSummary], isSouthern: Bool, calendar: Calendar = .current) -> [Season] {
+        let firstMonth = isSouthern ? 7 : 1
+        var seasons: [Int: Season] = [:]
+        for ride in rides {
+            let date = calendar.dateComponents([.year, .month], from: ride.start)
+            guard let year = date.year, let month = date.month else { continue }
+            let startYear = month >= firstMonth ? year : year - 1
+            guard var season = seasons[startYear] ?? Season(year: startYear, firstMonth: firstMonth, calendar: calendar) else { continue }
+            season.totals.add(ride)
+            season.months[(month - firstMonth + 12) % 12].totals.add(ride)
+            seasons[startYear] = season
+        }
+        return seasons.values.sorted { $0.start > $1.start }
+    }
+
+    private init?(year: Int, firstMonth: Int, calendar: Calendar) {
+        guard let start = calendar.date(from: DateComponents(year: year, month: firstMonth)) else { return nil }
+        self.start = start
+        name = firstMonth == 1 ? "\(year)" : "\(year)/\(String(format: "%02d", (year + 1) % 100))"
+        months = (0..<12).compactMap { calendar.date(byAdding: .month, value: $0, to: start).map { Month(start: $0) } }
+    }
+
+    /// Whether a region has its summer over New Year.
+    public static func isSouthern(region: String?) -> Bool {
+        ["AU", "NZ", "ZA", "AR", "CL", "UY", "PY", "BR", "BO", "PE", "NA", "BW", "ZW", "MZ", "MG", "MU", "RE", "FJ", "NC", "PF", "LS", "SZ"].contains(region ?? "")
     }
 }
