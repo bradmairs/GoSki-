@@ -42,13 +42,29 @@ private struct RideRow: View {
                     .accessibilityLabel(ride.source == .watch ? "Recorded on Apple Watch" : "Recorded on iPhone")
             }
             Text(ride.start, format: .dateTime.weekday().day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 14) {
-                Label(units.distanceText(ride.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                Label(units.speedText(ride.topSpeed), systemImage: "gauge.with.needle")
-                if !ride.jumps.isEmpty { Label("\(ride.jumps.count)", systemImage: "arrow.up").accessibilityLabel("\(ride.jumps.count) jumps") }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { figures(units) }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) { figures(units) }
             }
             .font(.subheadline)
             if model.settings.skis.count > 1 { Label(model.settings.skiName(of: ride), systemImage: "water.waves").font(.caption).foregroundStyle(.secondary) }
+        }
+        .labelStyle(SnugLabelStyle())
+    }
+
+    @ViewBuilder private func figures(_ units: UnitSystem) -> some View {
+        Label(units.distanceText(ride.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+        Label(units.speedText(ride.topSpeed), systemImage: "gauge.with.needle")
+        if !ride.jumps.isEmpty { Label("\(ride.jumps.count)", systemImage: "arrow.up").accessibilityLabel("\(ride.jumps.count) jumps") }
+    }
+}
+
+/// A list sets aside a wide column for each label's icon, which leaves too little room for several in a row.
+private struct SnugLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.foregroundStyle(Style.accent)
+            configuration.title
         }
     }
 }
