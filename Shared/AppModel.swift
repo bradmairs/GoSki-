@@ -30,6 +30,9 @@ final class AppModel {
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
     @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
 
+    /// With `-demo`, `-screen <name>` opens straight to that screen.
+    static let demoScreen = ProcessInfo.processInfo.arguments.contains("-demo") ? UserDefaults.standard.string(forKey: "screen") : nil
+
     private init() {
         let defaults = UserDefaults.standard
         settings = defaults.data(forKey: "settings").flatMap { try? RideStore.decoder().decode(RideSettings.self, from: $0) } ?? RideSettings()
@@ -55,7 +58,15 @@ final class AppModel {
         reload()
 
         recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
-        connectSync()
+        if isDemo {
+            switch Self.demoScreen {
+            case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "finish": pendingRide = rides.first.flatMap { try? store.load($0.id) }
+            default: break
+            }
+        } else {
+            connectSync()
+        }
     }
 
     // MARK: Riding

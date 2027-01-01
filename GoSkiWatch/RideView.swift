@@ -5,13 +5,14 @@ import WatchKit
 /// Pages scroll with the Digital Crown, which works with wet hands when the touchscreen doesn't.
 struct RideView: View {
     @Environment(AppModel.self) private var model
+    @State private var page = ["stats": 1, "nav": 2, "controls": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
-        TabView {
-            SpeedPage().containerBackground(Style.accent.gradient.opacity(0.35), for: .tabView)
-            StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView)
-            NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView)
-            ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView)
+        TabView(selection: $page) {
+            SpeedPage().containerBackground(Style.accent.gradient.opacity(0.35), for: .tabView).tag(0)
+            StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView).tag(1)
+            NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView).tag(2)
+            ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView).tag(3)
         }
         .tabViewStyle(.verticalPage)
         .overlay(alignment: .top) {

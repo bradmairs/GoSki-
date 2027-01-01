@@ -4,9 +4,10 @@ import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
+    @State private var path = AppModel.demoScreen == "detail" ? AppModel.shared.rides.prefix(1).map(\.id) : []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 ForEach(model.rides) { ride in
                     NavigationLink(value: ride.id) { RideRow(ride: ride) }

@@ -161,6 +161,15 @@ final class RideRecorder: NSObject {
         return ride
     }
 
+    /// Shows a frozen mid-ride moment without touching any sensor. For screenshots.
+    func showDemo(settings: RideSettings) {
+        let seconds = 6 * 180 + 72
+        let engine = DemoRide.engine(start: .now.addingTimeInterval(-Double(seconds)), settings: settings, seconds: seconds)
+        self.engine = engine
+        phase = .recording
+        snapshot = engine.snapshot(at: .now)
+    }
+
     private func startMotion() {
         guard motion.isDeviceMotionAvailable else { return }
         motion.deviceMotionUpdateInterval = 1 / 50

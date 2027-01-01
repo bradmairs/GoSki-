@@ -3,11 +3,16 @@ import Foundation
 /// A synthetic but plausible ride, run through the real engine. Used by previews, screenshots and tests.
 public enum DemoRide {
     public static func make(start: Date, settings: RideSettings = RideSettings(), minutes: Int = 24, seed: UInt64 = 7) -> Ride {
+        let seconds = minutes * 60
+        return engine(start: start, settings: settings, seconds: seconds, seed: seed).ride(endingAt: start.addingTimeInterval(Double(seconds)))
+    }
+
+    /// An engine that has just ridden for `seconds`, as if still out on the water.
+    public static func engine(start: Date, settings: RideSettings = RideSettings(), seconds: Int, seed: UInt64 = 7) -> RideEngine {
         var random = SplitMix(state: seed)
         let engine = RideEngine(settings: settings, source: .watch, start: start, fuelFraction: 0.9)
         var position = Coordinate(latitude: 25.7617, longitude: -80.1400)
         var (speed, course) = (0.0, 20.0)
-        let seconds = minutes * 60
         for t in 0..<seconds {
             let time = start.addingTimeInterval(Double(t))
             let phase = t % 180
@@ -38,7 +43,7 @@ public enum DemoRide {
                 engine.update(activeEnergy: Double(t) * 0.11)
             }
         }
-        return engine.ride(endingAt: start.addingTimeInterval(Double(seconds)))
+        return engine
     }
 
     private struct SplitMix: RandomNumberGenerator {

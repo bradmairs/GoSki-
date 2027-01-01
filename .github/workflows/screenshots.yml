@@ -1,0 +1,62 @@
+name: Screenshots
+on:
+  push:
+    paths: [GoSki/**, GoSkiWatch/**, Shared/**, .github/workflows/screenshots.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    name: Screenshots ${{ matrix.scheme }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: GoSki
+            platform: iOS Simulator
+            products: Debug-iphonesimulator
+            device: iPhone 16 Pro
+            bundle: com.bradmairs.goski
+            screens: ride live finish logbook detail records garage
+          - scheme: GoSkiWatch
+            platform: watchOS Simulator
+            products: Debug-watchsimulator
+            device: Apple Watch Series 10 (46mm)
+            bundle: com.bradmairs.goski.watchkitapp
+            screens: home live stats nav controls finish logbook summary
+    steps:
+      - uses: actions/checkout@v5
+      - name: Boot simulator
+        run: |
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | jq -r --arg n "${{ matrix.device }}" '[.devices[][] | select(.name == $n)] | last | .udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+      - name: Build
+        run: xcodebuild build -quiet -project GoSki.xcodeproj -scheme ${{ matrix.scheme }} -destination 'generic/platform=${{ matrix.platform }}' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Take screenshots
+        run: |
+          mkdir shots
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "build/Build/Products/${{ matrix.products }}/${{ matrix.scheme }}.app"
+          if [ "${{ matrix.scheme }}" = GoSki ]; then
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4
+          fi
+          # The first launch after boot is slow; throw it away.
+          xcrun simctl launch "$UDID" ${{ matrix.bundle }} -demo
+          sleep 30
+          for screen in ${{ matrix.screens }}; do
+            xcrun simctl terminate "$UDID" ${{ matrix.bundle }} || true
+            xcrun simctl launch "$UDID" ${{ matrix.bundle }} -demo -screen $screen
+            sleep 15
+            xcrun simctl io "$UDID" screenshot "shots/$screen.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.scheme }}
+          path: shots

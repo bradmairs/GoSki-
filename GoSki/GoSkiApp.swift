@@ -18,15 +18,16 @@ struct GoSkiApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @State private var tab = ["logbook": 1, "detail": 1, "records": 2, "garage": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
         @Bindable var recorder = model.recorder
-        TabView {
-            RideTab().tabItem { Label("Ride", systemImage: "water.waves") }
-            LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }
-            RecordsTab().tabItem { Label("Records", systemImage: "trophy.fill") }
-            SettingsTab().tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }
+        TabView(selection: $tab) {
+            RideTab().tabItem { Label("Ride", systemImage: "water.waves") }.tag(0)
+            LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }.tag(1)
+            RecordsTab().tabItem { Label("Records", systemImage: "trophy.fill") }.tag(2)
+            SettingsTab().tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
         }
         .alert("GoSki", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}

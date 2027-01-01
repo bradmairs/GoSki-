@@ -40,6 +40,10 @@ struct RootView: View {
                 FinishView(summary: ride.summary)
             } else if recorder.isActive {
                 RideView()
+            } else if AppModel.demoScreen == "logbook" {
+                NavigationStack { LogbookView() }
+            } else if AppModel.demoScreen == "summary", let ride = model.rides.first {
+                NavigationStack { SummaryView(summary: ride) }
             } else {
                 HomeView()
             }

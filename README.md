@@ -36,7 +36,7 @@ Needs Xcode 16 or later, iOS 17+, watchOS 10+.
 2. For both the **GoSki** and **GoSkiWatch** targets, pick your team under *Signing & Capabilities*. If the bundle ID is taken, change it on both; the watch ID must be the phone ID plus `.watchkitapp`, and the watch target's `WKCompanionAppBundleIdentifier` build setting must match the phone ID.
 3. Run the **GoSki** scheme on your iPhone to install both apps, or **GoSkiWatch** for the watch alone.
 
-To see the app with sample rides, add `-demo` to the scheme's launch arguments.
+To see the app with sample rides, add `-demo` to the scheme's launch arguments. `-demo -screen live` opens one screen directly; the Screenshots workflow uses this.
 
 ## Layout
 
