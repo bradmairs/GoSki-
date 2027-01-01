@@ -84,18 +84,16 @@ private struct MonthChart: View {
 
     var body: some View {
         Chart(Array(months.enumerated()), id: \.element.id) { index, month in
-            // A bar mark has no width to be a share of on a scale of numbers.
-            RectangleMark(xStart: .value("Month", Double(index) + 0.15), xEnd: .value("Month", Double(index) + 0.85),
-                          yStart: .value("Hours", 0), yEnd: .value("Hours", month.totals.duration / 3600))
+            BarMark(x: .value("Month", String(index)), y: .value("Hours", month.totals.duration / 3600), width: .ratio(0.7))
                 .foregroundStyle(Style.accent)
                 .cornerRadius(3)
                 .accessibilityLabel(month.start.formatted(.dateTime.month(.wide)))
                 .accessibilityValue(Format.duration(month.totals.duration))
         }
-        .chartXScale(domain: 0...12)
+        .chartXScale(domain: months.indices.map(String.init))
         .chartXAxis {
-            AxisMarks(values: months.indices.map { Double($0) + 0.5 }) { mark in
-                AxisValueLabel(anchor: .top) { Text(months[mark.index].start, format: .dateTime.month(.narrow)) }
+            AxisMarks { mark in
+                AxisValueLabel { Text(months[mark.index].start, format: .dateTime.month(.narrow)) }
             }
         }
         .chartYAxis {

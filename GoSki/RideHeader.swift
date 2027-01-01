@@ -125,7 +125,7 @@ private struct SeaScene {
         let scale = min(size.width / 390, 1.15)
         let middle = size.width / 2
 
-        func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: middle + (x - 195) * scale, y: topInset + y) }
+        func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: middle + CGFloat(x - 195) * scale, y: topInset + CGFloat(y)) }
         func height(_ x: Double, _ level: Double, _ swell: Double, _ phase: Double) -> Double {
             let a: Double = sin(x * 0.021 + phase) * 0.7
             let b: Double = sin(x * 0.034 - phase * 0.6) * 0.3
@@ -134,8 +134,10 @@ private struct SeaScene {
         func sea(_ level: Double, _ swell: Double, _ phase: Double) -> Path {
             Path { path in
                 path.move(to: CGPoint(x: 0, y: size.height + 2))
-                for x in stride(from: 0, through: size.width + 8, by: 8) {
-                    path.addLine(to: CGPoint(x: x, y: topInset + height((x - middle) / scale + 195, level, swell, phase)))
+                for x in stride(from: CGFloat(0), through: size.width + 8, by: 8) {
+                    let across = Double((x - middle) / scale) + 195
+                    let y = CGFloat(height(across, level, swell, phase))
+                    path.addLine(to: CGPoint(x: x, y: topInset + y))
                 }
                 path.addLine(to: CGPoint(x: size.width + 8, y: size.height + 2))
                 path.closeSubpath()
@@ -159,7 +161,7 @@ private struct SeaScene {
                 // Scattered, but the same every time.
                 let (x, y) = (Double((i * 149 + 31) % 397) / 397, Double((i * 83 + 17) % 101) / 101)
                 let twinkle = 0.65 + 0.35 * sin(time * 1.3 + Double(i))
-                disc(CGPoint(x: x * size.width, y: y * (topInset + 80)), i % 3 == 0 ? 1.4 : 0.9, .white.opacity(sky.night * twinkle))
+                disc(CGPoint(x: CGFloat(x) * size.width, y: CGFloat(y) * (topInset + 80)), i % 3 == 0 ? 1.4 : 0.9, .white.opacity(sky.night * twinkle))
             }
             disc(point(92, 42), 64, Color(red: 0.62, green: 0.7, blue: 1).opacity(0.14 * sky.night))
             disc(point(92, 42), 30, Color(red: 0.91, green: 0.93, blue: 0.99).opacity(sky.night))
