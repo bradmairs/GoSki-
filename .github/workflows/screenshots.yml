@@ -28,7 +28,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone 16 Pro
             bundle: com.bradmairs.pwctracker
-            screens: ride live finish logbook detail map charts records garage ski laps tow lapresults zones slowzone service group replay
+            screens: ride live finish logbook detail map charts records garage ski laps tow lapresults zones slowzone service group replay filter season compare emergency rescue
           - out: GoSkiWatch
             scheme: GoSkiWatch
             app: GoSkiWatch
@@ -36,7 +36,7 @@ jobs:
             products: Debug-watchsimulator
             device: Apple Watch Series 10 (46mm)
             bundle: com.bradmairs.pwctracker.watchkitapp
-            screens: home countdown live stats nav controls finishride finish logbook summary map charts ski skis records conditions laps tow zones slowzone service groupride
+            screens: home countdown live stats nav controls finishride finish logbook summary map charts ski skis records conditions laps tow zones slowzone service groupride season complications emergency rescue
           # The narrowest iPhone, at normal and large text sizes, to catch anything that wraps or is cut off.
           - out: GoSkiSmall
             scheme: GoSki
@@ -45,7 +45,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone SE (3rd generation)
             bundle: com.bradmairs.pwctracker
-            screens: ride live finish graphs garage
+            screens: ride live finish graphs garage compare season rescue
             sizes: large extra-extra-extra-large accessibility-large
     steps:
       - uses: actions/checkout@v5

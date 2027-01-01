@@ -20,6 +20,8 @@ final class GroupService {
     /// Why the group can't be reached, or nil when all is well.
     private(set) var problem: String?
     private(set) var isLoading = false
+    /// Why the last call for help hasn't gone out.
+    private(set) var alertProblem: String?
     /// When this device's position last reached the group.
     private(set) var lastSent: Date?
 
@@ -29,6 +31,7 @@ final class GroupService {
     @ObservationIgnored private var pacer = SharePacer()
     /// Writes run strictly one after another, so a late position can't land after the delete that ends sharing.
     @ObservationIgnored private var writes: Task<Void, Never>?
+    @ObservationIgnored private var alert: Task<Void, Never>?
     @ObservationIgnored private var isSending = false
     @ObservationIgnored private let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -150,7 +153,7 @@ final class GroupService {
                 token = page.changeToken
                 hasMore = page.moreComing
             }
-            riders = found.filter { $0.freshness(at: .now) != .gone }.sorted { ($0.isOverboard ? 0 : 1, $0.name) < ($1.isOverboard ? 0 : 1, $1.name) }
+            riders = found.filter { $0.freshness(at: .now) != .gone }.sorted { ($0.needsHelp ? 0 : $0.isOverboard ? 1 : 2, $0.name) < ($1.needsHelp ? 0 : $1.isOverboard ? 1 : 2, $1.name) }
             problem = nil
         } catch {
             problem = Self.explain(error)
@@ -162,19 +165,73 @@ final class GroupService {
         guard record.recordType == "Rider", let latitude = values["latitude"] as? Double, let longitude = values["longitude"] as? Double,
               let updated = values["updated"] as? Date else { return nil }
         return Rider(id: record.recordID.recordName, name: values["name"] as? String ?? "Rider",
-                     coordinate: Coordinate(latitude: latitude, longitude: longitude), speed: values["speed"] as? Double ?? 0,
-                     updated: updated, isOverboard: (values["overboard"] as? Int ?? 0) == 1)
+                     coordinate: Coordinate(latitude: latitude, longitude: longitude), speed: max(0, values["speed"] as? Double ?? 0),
+                     updated: updated, isOverboard: (values["overboard"] as? Int ?? 0) == 1, needsHelp: (values["speed"] as? Double ?? 0) < 0)
     }
 
     // MARK: Sharing
 
+    /// An alert is a record of its own, so that mates' phones can be notified of it and not of every new position.
+    /// It says who and whether they need help, not where: the position is only ever in the rider's own record, which goes when the ride ends.
+    func sendAlert(needsHelp: Bool, name: String, to groupID: String) {
+        guard !isDemo, let zone = Self.zone(from: groupID) else { return }
+        // Not in the queue with the positions: while this one is being retried, those should still get through.
+        let previous = alert
+        previous?.cancel()
+        alert = Task { [self] in
+            await previous?.value
+            // No signal is likely out there, so keep trying for a good while.
+            while !Task.isCancelled {
+                do {
+                    let id = CKRecord.ID(recordName: "alert-" + (try await recordName()), zoneID: zone)
+                    let record = CKRecord(recordType: "Alert", recordID: id)
+                    record.encryptedValues["name"] = name
+                    record.encryptedValues["needsHelp"] = needsHelp ? 1 : 0
+                    let (saved, _) = try await database(for: zone).modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+                    for result in saved.values { _ = try result.get() }
+                    alertProblem = nil
+                    return
+                } catch {
+                    alertProblem = Self.explain(error)
+                    try? await Task.sleep(for: .seconds(max(10, (error as? CKError)?.retryAfterSeconds ?? 0)))
+                }
+            }
+        }
+    }
+
+    #if os(iOS)
+    /// Asks iCloud to notify this phone when an alert changes in any of the rider's groups.
+    func subscribeToAlerts() async -> Bool {
+        do {
+            try await checkAccount()
+            for (database, name) in [(container.privateCloudDatabase, "alerts-own"), (container.sharedCloudDatabase, "alerts-shared")] {
+                let subscription = CKDatabaseSubscription(subscriptionID: name)
+                subscription.recordType = "Alert"
+                let info = CKSubscription.NotificationInfo()
+                // The same words whether help is needed or no longer is: iCloud can't see which.
+                info.title = "Safety alert from your ride group"
+                info.alertBody = "Open PWC Tracker to see who and where."
+                info.soundName = "default"
+                subscription.notificationInfo = info
+                _ = try await database.save(subscription)
+            }
+            return true
+        } catch {
+            problem = Self.explain(error)
+            return false
+        }
+    }
+    #endif
+
     /// Called every second of a ride; sends when it's due.
     func send(_ live: LiveSnapshot, name: String, to groupID: String) {
-        guard !isDemo, !isSending, let zone = Self.zone(from: groupID), let place = live.overboard?.coordinate ?? live.position,
-              pacer.shouldSend(at: .now, place: place, isOverboard: live.overboard != nil) else { return }
+        guard !isDemo, !isSending, let zone = Self.zone(from: groupID), let place = Self.place(live),
+              pacer.shouldSend(at: .now, place: place, isOverboard: live.overboard != nil || live.needsHelp == true, needsHelp: live.needsHelp == true) else { return }
         isSending = true
         UserDefaults.standard.set(groupID, forKey: Self.leftoverKey)
-        let (speed, isOverboard) = (live.speed, live.overboard != nil)
+        // A speed below zero says the rider needs help. Older versions ignore it and still show them as overboard,
+        // and no new field means iCloud's schema stays as it is.
+        let (speed, isOverboard) = (live.needsHelp == true ? -1 : live.speed, live.overboard != nil || live.needsHelp == true)
         enqueue { [self] in
             defer { isSending = false }
             do {
@@ -195,6 +252,12 @@ final class GroupService {
                 pacer.retry(after: (error as? CKError)?.retryAfterSeconds ?? 20, from: .now)
             }
         }
+    }
+
+    /// Someone in the water drifts, so once they need help it's where they are now that counts.
+    private static func place(_ live: LiveSnapshot) -> Coordinate? {
+        if live.needsHelp == true, live.hasGPS, let position = live.position { return position }
+        return live.overboard?.coordinate ?? live.position
     }
 
     /// Removes this rider's position from the group. If there's no signal the leftover is removed next time the app runs,

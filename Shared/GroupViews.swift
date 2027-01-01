@@ -44,14 +44,16 @@ struct RiderRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(rider.name).font(.headline)
                     if rider.isOverboard {
-                        Label("Overboard", systemImage: "lifepreserver").font(.caption.bold()).foregroundStyle(Style.danger)
+                        Label(rider.needsHelp ? "Needs help: fell and isn't responding" : "Overboard", systemImage: rider.needsHelp ? "sos" : "lifepreserver").font(.caption.bold()).foregroundStyle(Style.danger)
                     }
                     Text(age(at: context.date)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     if let from { Text("\(units.distanceText(from.distance(to: rider.coordinate))) \(Angle.compassPoint(from.bearing(to: rider.coordinate)))") }
-                    if rider.freshness(at: context.date) == .live { Text(units.speedText(rider.speed)).foregroundStyle(Style.accent) }
+                    if rider.needsHelp {
+                        Link("Show in Maps", destination: rider.coordinate.mapsURL)
+                    } else if rider.freshness(at: context.date) == .live { Text(units.speedText(rider.speed)).foregroundStyle(Style.accent) }
                 }
                 .font(.subheadline.monospacedDigit())
             }

@@ -15,6 +15,9 @@ struct SettingsTab: View {
                         NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
                         NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
                     }
+                    Section {
+                        NavigationLink { EmergencySettings() } label: { Label("Emergency check", systemImage: "sos").badge(model.settings.emergencyCheck ? "On" : "Off") }
+                    }
                     Section("Units") {
                         Picker("Units", selection: $model.settings.units) {
                             ForEach(UnitSystem.allCases, id: \.self) { Text($0.name) }
@@ -31,7 +34,7 @@ struct SettingsTab: View {
                     } header: {
                         Text("Alerts")
                     } footer: {
-                        Text("Alerts and overboard marks are aids, not safety equipment. PWC Tracker does not call for help. Wear your life jacket and kill-switch lanyard.")
+                        Text("Alerts and overboard marks are aids, not safety equipment. PWC Tracker does not call emergency services. Wear your life jacket and kill-switch lanyard.")
                     }
 
                     Section("Heart rate") {

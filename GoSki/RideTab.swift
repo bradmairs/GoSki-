@@ -125,6 +125,10 @@ struct LiveView: View {
         let target = live.overboard?.coordinate ?? live.launchPoint
         ScrollView {
             VStack(spacing: 14) {
+                if live.needsHelp == true {
+                    Text("May need help: a possible fall, and no answer").font(.headline).padding().frame(maxWidth: .infinity)
+                        .background(Style.danger, in: RoundedRectangle(cornerRadius: 14))
+                }
                 if let alert = model.recorder.alert, !isRemote {
                     Text(alert.message).font(.headline).padding().frame(maxWidth: .infinity)
                         .background(alert.isWarning ? Style.danger : .purple, in: RoundedRectangle(cornerRadius: 14))

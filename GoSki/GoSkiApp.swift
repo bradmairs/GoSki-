@@ -21,7 +21,7 @@ struct GoSkiApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "zones": 3, "service": 3, "ski": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "zones": 3, "service": 3, "emergency": 3, "ski": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
@@ -37,12 +37,14 @@ struct ContentView: View {
                 switch AppModel.demoScreen {
                 case "zones": NavigationStack { SlowZonesView() }
                 case "ski": NavigationStack { SkiForm(id: model.settings.skiID) }
+                case "emergency": NavigationStack { EmergencySettings() }
                 case "service": NavigationStack { ServiceView(id: model.settings.skiID) }
                 default: SettingsTab()
                 }
             }
             .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
         }
+        .fullScreenCover(isPresented: Binding { recorder.rescue.isShowing } set: { _ in }) { RescueView().environment(model) }
         .modifier(ResumePrompt())
         .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}

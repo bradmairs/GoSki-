@@ -1,3 +1,6 @@
+#if os(iOS)
+import AudioToolbox
+#endif
 import CoreLocation
 import CoreMotion
 import GoSkiKit
@@ -21,9 +24,12 @@ final class RideRecorder: NSObject {
     private(set) var alert: RideAlert?
     private(set) var compassHeading: Double?
     private(set) var authorization = CLAuthorizationStatus.notDetermined
+    private(set) var rescue = RescueMonitor()
     var errorMessage: String?
 
     @ObservationIgnored var onSnapshot: (LiveSnapshot) -> Void = { _ in }
+    /// The rider fell and didn't answer, or (false) has since said they're OK.
+    @ObservationIgnored var onNeedsHelp: (Bool) -> Void = { _ in }
     @ObservationIgnored var onCheckpoint: (Checkpoint) -> Void = { _ in }
 
     @ObservationIgnored private let location = CLLocationManager()
@@ -136,6 +142,7 @@ final class RideRecorder: NSObject {
         }
         #endif
         guard let engine = RideEngine(resuming: checkpoint, settings: settings, at: .now) else { return false }
+        if settings.emergencyCheck, checkpoint.progress?.hasFallen == true { rescue.fell(at: .now) }
         record(with: engine, attempts: checkpoint.progress?.attempts ?? 0)
         // The workout may have been paused or resumed since the ride was last written down.
         if engine.isPaused { health.pause() } else { health.resume() }
@@ -189,7 +196,9 @@ final class RideRecorder: NSObject {
         switch waterLock.update(at: .now, isLocked: device.isWaterLockEnabled, blocker: blocker) {
         case .none: break
         case .askForLock: device.enableWaterLock()
-        case .unlocked: showsFinish = true
+        case .unlocked:
+            // The lock turns off the touchscreen, so unlocking is how a rider answers.
+            if rescue.isShowing { riderIsOK() } else { showsFinish = true }
         case .locked(let seconds, let tries):
             showsFinish = false
             waterLockProblem = nil
@@ -283,6 +292,47 @@ final class RideRecorder: NSObject {
         tick()
     }
 
+    // MARK: After a fall
+
+    /// Shows the "Are you OK?" screen without a ride. Nothing is ever sent.
+    func practiseRescue() {
+        guard !isActive else { return }
+        rescue.practise(at: .now)
+        Task {
+            while rescue.isPractice {
+                updateRescue()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    func riderIsOK() {
+        let hadAlarmed = rescue.state == .alarmed
+        rescue.riderIsOK()
+        if snapshot.overboard?.kind == .possibleFall { clearOverboard() }
+        if hadAlarmed { onNeedsHelp(false) }
+    }
+
+    private func updateRescue() {
+        switch rescue.update(at: .now, speed: snapshot.hasGPS ? snapshot.speed : 0) {
+        case .none: break
+        case .nudge: playAlarm()
+        case .raiseAlarm:
+            playAlarm()
+            onNeedsHelp(true)
+        }
+    }
+
+    private func playAlarm() {
+        playHaptic(warning: true)
+        #if os(iOS)
+        // Makes a sound even where a haptic wouldn't be felt.
+        AudioServicesPlayAlertSound(1005)
+        #endif
+    }
+
+    func showRescueDemo() { rescue.practise(at: .now.addingTimeInterval(20)) }
+
     /// Without a workout watchOS may suspend the app at any moment, so bank the ride and tell the rider.
     private func sessionLost() {
         guard let engine, phase != .idle else { return }
@@ -303,6 +353,8 @@ final class RideRecorder: NSObject {
         location.allowsBackgroundLocationUpdates = false
         motion.stopDeviceMotionUpdates()
         alert = nil
+        if rescue.state == .alarmed { onNeedsHelp(false) }
+        rescue.riderIsOK()
         #if os(watchOS)
         showsFinish = false
         waterLockProblem = nil
@@ -387,10 +439,17 @@ final class RideRecorder: NSObject {
         #if os(watchOS)
         updateWaterLock()
         #endif
-        snapshot = engine.snapshot(at: .now)
+        var live = engine.snapshot(at: .now)
+        let new = engine.drainAlerts()
+        if new.contains(.possibleFall), engine.settings.emergencyCheck { rescue.fell(at: .now) }
+        snapshot = live
+        updateRescue()
+        if rescue.state == .alarmed {
+            live.needsHelp = true
+            snapshot = live
+        }
         adjustSensors()
         onSnapshot(snapshot)
-        let new = engine.drainAlerts()
         if let next = new.first(where: \.isWarning) ?? new.last {
             alert = next
             alertExpiry = .now.addingTimeInterval(6)

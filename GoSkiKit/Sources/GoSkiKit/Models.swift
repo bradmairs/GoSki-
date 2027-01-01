@@ -225,6 +225,8 @@ public struct LiveSnapshot: Codable, Sendable {
     public var position: Coordinate?
     public var launchPoint: Coordinate?
     public var overboard: Waypoint?
+    /// Fell and didn't respond.
+    public var needsHelp: Bool?
     public var sunset: Date?
     public var hasGPS = false
 
@@ -343,6 +345,11 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var autoWaterLock = true
     /// Stops the clock while drifting.
     public var autoPause = true
+    /// Asks if the rider is OK after a possible fall. Off until they turn it on.
+    public var emergencyCheck = false
+    /// Shares the rider's position with their group if they don't answer, even when sharing was off.
+    public var emergencyAlertsGroup = false
+    public var emergencyContact = EmergencyContact()
     public var mode = RideMode.free
     public var slowZones: [SlowZone] = []
     public var courses: [Course] = []

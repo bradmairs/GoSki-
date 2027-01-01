@@ -52,6 +52,8 @@ final class AppModel {
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
     @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
     @ObservationIgnored private var shownGlance: RideGlance?
+    /// Sharing was off and only came on to call for help.
+    @ObservationIgnored private var isSharingForHelp = false
 
     /// With `-demo`, `-screen <name>` opens straight to that screen.
     static let demoScreen = ProcessInfo.processInfo.arguments.contains("-demo") ? UserDefaults.standard.string(forKey: "screen") : nil
@@ -100,9 +102,14 @@ final class AppModel {
         }
 
         recorder.onCheckpoint = { [weak self] in self?.checkpoint($0) }
+        recorder.onNeedsHelp = { [weak self] in self?.riderNeedsHelp($0) }
         if isDemo {
             switch Self.demoScreen {
             case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "rescue":
+                settings.groupID = "demo"
+                settings.emergencyAlertsGroup = true
+                recorder.showRescueDemo()
             case "slowzone":
                 recorder.showDemo(settings: settings)
                 if let place = recorder.snapshot.position {
@@ -282,6 +289,20 @@ final class AppModel {
         setSharing(false)
         await group.remove(removed)
         if !group.groups.contains(where: { $0.id == settings.groupID }) { settings.groupID = nil }
+    }
+
+    /// The rider fell and hasn't answered, or has since said they're OK.
+    private func riderNeedsHelp(_ needsHelp: Bool) {
+        guard settings.emergencyAlertsGroup, let id = settings.groupID else { return }
+        if needsHelp, !settings.isSharing(at: .now) {
+            setSharing(true)
+            isSharingForHelp = true
+        }
+        group.sendAlert(needsHelp: needsHelp, name: settings.riderName, to: id)
+        if !needsHelp, isSharingForHelp {
+            isSharingForHelp = false
+            setSharing(false)
+        }
     }
 
     private func shareIfWanted(_ live: LiveSnapshot) {

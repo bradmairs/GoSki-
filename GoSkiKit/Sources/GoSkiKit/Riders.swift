@@ -10,14 +10,17 @@ public struct Rider: Hashable, Identifiable, Sendable {
     public var speed: Double
     public var updated: Date
     public var isOverboard: Bool
+    /// Fell and didn't respond.
+    public var needsHelp: Bool
 
-    public init(id: String, name: String, coordinate: Coordinate, speed: Double, updated: Date, isOverboard: Bool) {
+    public init(id: String, name: String, coordinate: Coordinate, speed: Double, updated: Date, isOverboard: Bool, needsHelp: Bool = false) {
         self.id = id
         self.name = name
         self.coordinate = coordinate
         self.speed = speed
         self.updated = updated
         self.isOverboard = isOverboard
+        self.needsHelp = needsHelp
     }
 
     /// Sharing ends by deleting the record, but a dead battery can't do that, so old positions expire.
@@ -35,19 +38,19 @@ public struct SharePacer: Sendable {
     static let idleInterval = 45.0
     static let movedEnough = 20.0
 
-    private var last: (time: Date, place: Coordinate, isOverboard: Bool)?
+    private var last: (time: Date, place: Coordinate, isOverboard: Bool, needsHelp: Bool)?
     private var heldUntil = Date.distantPast
 
     public init() {}
 
-    public mutating func shouldSend(at time: Date, place: Coordinate, isOverboard: Bool) -> Bool {
+    public mutating func shouldSend(at time: Date, place: Coordinate, isOverboard: Bool, needsHelp: Bool = false) -> Bool {
         guard time >= heldUntil else { return false }
         if let last {
             let age = time.timeIntervalSince(last.time)
             let moved = last.place.distance(to: place) >= Self.movedEnough
-            guard isOverboard != last.isOverboard || age >= (moved ? Self.movingInterval : Self.idleInterval) else { return false }
+            guard isOverboard != last.isOverboard || needsHelp != last.needsHelp || age >= (moved ? Self.movingInterval : Self.idleInterval) else { return false }
         }
-        last = (time, place, isOverboard)
+        last = (time, place, isOverboard, needsHelp)
         return true
     }
 

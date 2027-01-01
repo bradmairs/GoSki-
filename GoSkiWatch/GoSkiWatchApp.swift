@@ -45,7 +45,9 @@ struct RootView: View {
         @Bindable var model = model
         @Bindable var recorder = model.recorder
         Group {
-            if let ride = model.pendingRide {
+            if recorder.rescue.isShowing {
+                RescueView()
+            } else if let ride = model.pendingRide {
                 FinishView(summary: ride.summary)
             } else if let number = recorder.countdown {
                 CountdownView(number: number)
@@ -69,6 +71,8 @@ struct RootView: View {
                 NavigationStack { RecordsView() }
             } else if AppModel.demoScreen == "complications" {
                 ComplicationDemo()
+            } else if AppModel.demoScreen == "emergency" {
+                NavigationStack { EmergencySettings() }
             } else if AppModel.demoScreen == "season" {
                 NavigationStack { SeasonView() }
             } else if AppModel.demoScreen == "conditions" {

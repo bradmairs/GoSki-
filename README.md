@@ -16,24 +16,30 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Fuel estimate based on your ski's burn rate, with a warning once a third is used
 - Alerts for speed, distance from launch, sunset and high heart rate
 - Water Lock when the ride starts, so spray can't press buttons
+- Auto-pause: the clock stops after 30 seconds of drifting and starts again when you ride off (never in lap racing)
+- If the app or watch stops part-way, the same ride carries on: by itself after a crash on the watch, otherwise it asks
+- Emergency check (off until you turn it on): after a possible fall it asks if you're OK. Without an answer it alerts your ride group and shows buttons to call or message your emergency contact
+- Watch face: a button that starts a ride, and your ride time or last ride
 
 **Afterwards**
 - Route map coloured from the ride's slowest speed (blue) to its fastest (red)
 - Speed and heart rate graphs on one shared time axis; touch a moment to see it on both and on the map
 - Heart rate zones, fastest runs, biggest jumps
-- Logbook and personal records
+- Logbook and personal records, for all your jet skis or just one
+- Season totals: hours, distance and top speed by month
+- Compare two rides: where you were faster on the water they share (iPhone)
 - Share a ride card (route shape only, no map) or a GPX file
 
 - Replay video of the route with speed and jumps (iPhone), with or without the map
 
 **Ride types and upkeep**
-- Slow zones: circles on the map with their own limit; the watch buzzes every few seconds while you're over it
+- Slow zones: circles on the map with their own limit, added with a touch and hold; the watch buzzes every few seconds while you're over it
 - Lap racing: set a start line as you cross it, then see each lap live against your best
 - Tow: counts wakeboard and tube runs automatically, with time and speed
 - A 3, 2, 1 countdown starts each ride on the watch; tap to skip it
 - Water Lock comes on by itself when a ride starts on the watch. To finish: hold the Digital Crown to unlock, then hold **Hold to finish**; the ride saves itself 15 seconds later
 - Tap a ride's map to open it full screen: pan, zoom, switch to satellite, and tap the route or drag the slider for speed, heart rate, distance and time at any spot
-- Several jet skis: pick one at the start of a ride; each has its own fuel, engine hours and service log, and a ride can be moved to another ski later
+- Several jet skis: pick one at the start of a ride; each has its own fuel, engine hours and service log, and a ride can be moved to another ski later, with its hours and fuel
 - Service log: counts engine hours and reminds you by hours or months
 
 **Ride groups and live location** (iCloud)
@@ -67,7 +73,20 @@ Needs a paid Apple Developer account. Everything else works without this.
 3. Run the app on a device signed in to iCloud, create a group and share a ride. This creates the `Rider` record type in the development database.
 4. **Before TestFlight or the App Store:** in [CloudKit Console](https://icloud.developer.apple.com/) open **CloudKit Database**, choose the container, and press **Deploy Schema Changes**. Without this, sharing works in Xcode builds but fails for everyone else. Deployed record types and fields can't be removed later.
 
-If you use different bundle IDs, change the container in `Config/GoSki.entitlements` and `Shared/GroupService.swift` too.
+### Ride group alerts
+
+Mates can be notified when a rider falls and doesn't answer. Besides the steps above, this needs:
+
+1. **Push Notifications** on the phone's App ID (Xcode adds it with automatic signing).
+2. A second record type, which is best made by hand so that no alert has to be sent. In CloudKit Console, development environment, create `Alert` with the fields `name` (Encrypted String) and `needsHelp` (Encrypted Int64).
+3. Run the app from Xcode and tap **Notify me if a mate needs help** in a group, which creates the subscription type.
+4. Then **Deploy Schema Changes**.
+
+### Watch face
+
+The complications share data with the watch app through the App Group `group.com.bradmairs.pwctracker`, needed on `com.bradmairs.pwctracker.watchkitapp` and `com.bradmairs.pwctracker.watchkitapp.widgets`. Xcode sets this up with automatic signing.
+
+If you use different bundle IDs, change the container in the files in `Config` and in `Shared/GroupService.swift` too.
 
 To see the app with sample rides, add `-demo` to the scheme's launch arguments. `-demo -screen live` opens one screen directly; the Screenshots workflow uses this.
 
@@ -79,6 +98,7 @@ To see the app with sample rides, add `-demo` to the scheme's launch arguments. 
 | `Shared` | Sensors, Health, watch–phone sync and design, used by both apps |
 | `GoSki` | iPhone screens |
 | `GoSkiWatch` | Watch screens |
+| `GoSkiWatchWidgets`, `WidgetShared` | Watch face complications; the second is also in the watch app |
 
 New files added to these folders are picked up by Xcode automatically.
 
@@ -86,5 +106,5 @@ New files added to these folders are picked up by Xcode automatically.
 
 - Jump, fall, turn and tow thresholds (`Detectors.swift`, `Tow.swift`) come from physics and simulated rides. They need tuning with real ones.
 - Fuel is an estimate from speed. It doesn't read the ski's gauge.
-- PWC Tracker marks positions; it does not call for help. It is not safety equipment.
+- The emergency check can miss a fall, needs a signal to alert anyone, and never calls emergency services. Apple lets no app send a text by itself, so the message to your contact needs someone to press Send. It is not safety equipment.
 - Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent. Get a paid plan or switch to WeatherKit before charging for the app.

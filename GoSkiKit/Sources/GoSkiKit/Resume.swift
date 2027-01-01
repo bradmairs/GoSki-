@@ -12,6 +12,7 @@ public struct Checkpoint: Codable, Sendable {
         var overboard: Waypoint?
         public internal(set) var isPaused: Bool
         var isAutoPaused: Bool
+        public var hasFallen: Bool { overboard?.kind == .possibleFall }
         /// Times in a row it was carried on without getting as far as another checkpoint.
         public var attempts = 0
     }
