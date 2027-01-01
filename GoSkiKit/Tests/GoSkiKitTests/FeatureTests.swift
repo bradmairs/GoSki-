@@ -281,3 +281,27 @@ final class GroupTests: XCTestCase {
         XCTAssertEqual(r.freshness(at: t0.addingTimeInterval(1200)), .old)
     }
 }
+
+final class ParcelTests: XCTestCase {
+    func testRideSurvivesBeingSentInPieces() throws {
+        let ride = DemoRide.make(start: t0, minutes: 30)
+        let data = try RideStore.encoder().encode(ride)
+        let pieces = Parcel.split(data)
+        XCTAssertGreaterThan(pieces.count, 2)
+        XCTAssertTrue(pieces.allSatisfy { $0.count <= 50_000 })
+
+        var box = Parcel.Assembler()
+        // Broken off part-way, then sent again from the start, with one piece repeated.
+        XCTAssertNil(box.add(Data("junk".utf8), number: 0, of: pieces.count, id: "a"))
+        XCTAssertNil(box.add(Data("junk".utf8), number: 1, of: pieces.count, id: "a"))
+        var result: Data?
+        for (i, piece) in pieces.enumerated() {
+            XCTAssertNil(result)
+            result = box.add(piece, number: i, of: pieces.count, id: "a")
+            if i == 1, pieces.count > 2 { XCTAssertNil(box.add(piece, number: i, of: pieces.count, id: "a")) }
+        }
+        XCTAssertEqual(result, data)
+        XCTAssertEqual(try RideStore.decoder().decode(Ride.self, from: XCTUnwrap(result)).track.count, ride.track.count)
+        XCTAssertNil(box.add(Data(), number: 3, of: 2, id: "a"))
+    }
+}

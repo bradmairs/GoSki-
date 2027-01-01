@@ -178,6 +178,19 @@ struct LogbookView: View {
 
     var body: some View {
         List {
+            if !model.sync.unconfirmed.isEmpty, model.sync.isCounterpartInstalled {
+                Button {
+                    model.syncRides()
+                } label: {
+                    Label {
+                        Text(model.sync.isSending ? "Sending to iPhone…" : "Send to iPhone")
+                        Text("\(model.sync.unconfirmed.count) not there yet").font(.caption).foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "iphone.and.arrow.forward")
+                    }
+                }
+                .disabled(model.sync.isSending)
+            }
             ForEach(model.rides) { ride in
                 NavigationLink(value: ride) {
                     VStack(alignment: .leading) {

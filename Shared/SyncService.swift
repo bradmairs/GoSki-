@@ -1,26 +1,41 @@
 import Foundation
 import GoSkiKit
+import Observation
 import WatchConnectivity
 
 /// Watch → phone: finished rides (queued by the system, so they arrive whenever the phone is next around) and live stats.
 /// Both ways: settings. Nothing here is required for recording.
 @MainActor
+@Observable
 final class SyncService: NSObject {
-    var onRide: (Ride) -> Void = { _ in }
-    var onSettings: (RideSettings) -> Void = { _ in }
-    var onLive: (LiveSnapshot) -> Void = { _ in }
+    /// Files a ride from the watch. Returns whether it's safely stored.
+    @ObservationIgnored var onRide: (Ride) -> Bool = { _ in false }
+    /// Whether a ride is here, or was and got deleted.
+    @ObservationIgnored var hasRide: (String) -> Bool = { _ in false }
+    @ObservationIgnored var onSettings: (RideSettings) -> Void = { _ in }
+    @ObservationIgnored var onLive: (LiveSnapshot) -> Void = { _ in }
     /// Called once the other device can be talked to.
-    var onReady: () -> Void = {}
+    @ObservationIgnored var onReady: () -> Void = {}
 
     private var session: WCSession? { WCSession.isSupported() ? .default : nil }
-    private static let sentKey = "sentRideIDs"
+    // Deliberately not the earlier "sentRideIDs", which could list rides that never arrived.
+    private static let confirmedKey = "confirmedRideIDs"
+
+    /// Rides the phone hasn't said it has.
+    private(set) var unconfirmed: Set<String> = []
+    private(set) var isSending = false
+    /// The latest list asked for while a send was under way.
+    @ObservationIgnored private var nextIDs: [UUID]?
+    /// Given to the system since launch, so an unanswered ride isn't queued over and over.
+    @ObservationIgnored private var handedOver: Set<String> = []
+    @ObservationIgnored private var assembler = Parcel.Assembler()
 
     func activate() {
         session?.delegate = self
         session?.activate()
     }
 
-    private var isCounterpartInstalled: Bool {
+    var isCounterpartInstalled: Bool {
         guard let session, session.activationState == .activated else { return false }
         #if os(watchOS)
         return session.isCompanionAppInstalled
@@ -41,14 +56,88 @@ final class SyncService: NSObject {
         session.sendMessageData(data, replyHandler: nil)
     }
 
-    /// Queues every ride the phone hasn't confirmed. Safe to call repeatedly.
-    func sendUnsentRides(_ ids: [UUID], from store: RideStore) {
-        guard isCounterpartInstalled, let session else { return }
-        let sent = Set(UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? [])
-        let queued = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["id"] as? String })
-        for id in ids.map(\.uuidString) where !sent.contains(id) && !queued.contains(id) {
-            session.transferFile(store.rideURL(UUID(uuidString: id)!), metadata: ["id": id])
+    /// Asks the phone which rides it lacks and sends them. Only the phone's own word counts as delivered.
+    /// Safe to call repeatedly.
+    func sendMissingRides(_ ids: [UUID], from store: RideStore) {
+        let confirmed = Set(UserDefaults.standard.stringArray(forKey: Self.confirmedKey) ?? [])
+        let waiting = ids.map(\.uuidString).filter { !confirmed.contains($0) }
+        unconfirmed = Set(waiting)
+        guard !waiting.isEmpty, isCounterpartInstalled, let session else { return }
+        guard !isSending else {
+            nextIDs = ids
+            return
         }
+        isSending = true
+        Task {
+            await send(waiting, from: store, over: session)
+            isSending = false
+            if let next = nextIDs {
+                nextIDs = nil
+                sendMissingRides(next, from: store)
+            }
+        }
+    }
+
+    private func send(_ ids: [String], from store: RideStore, over session: WCSession) async {
+        // Reaching the phone wakes its app, so this works with the phone in a pocket.
+        guard session.isReachable, let missing = try? await Self.ask(session, ["have": ids])["missing"] as? [String] else {
+            ids.forEach { queue($0, from: store, over: session) }
+            return
+        }
+        ids.filter { !missing.contains($0) }.forEach(confirm)
+        for id in missing {
+            do {
+                let url = store.rideURL(UUID(uuidString: id)!)
+                let pieces = Parcel.split(try await Task.detached { try Data(contentsOf: url) }.value)
+                var isSaved = false
+                for (number, piece) in pieces.enumerated() {
+                    let reply = try await Self.ask(session, ["ride": id, "piece": piece, "number": number, "count": pieces.count])
+                    isSaved = reply["saved"] as? Bool ?? false
+                }
+                if isSaved { confirm(id) } else { queue(id, from: store, over: session) }
+            } catch {
+                // Out of range part-way: the system can finish the job later.
+                queue(id, from: store, over: session)
+            }
+        }
+    }
+
+    private func confirm(_ id: String) {
+        let confirmed = UserDefaults.standard.stringArray(forKey: Self.confirmedKey) ?? []
+        if !confirmed.contains(id) { UserDefaults.standard.set(confirmed + [id], forKey: Self.confirmedKey) }
+        unconfirmed.remove(id)
+        WCSession.default.outstandingFileTransfers.filter { $0.file.metadata?["id"] as? String == id }.forEach { $0.cancel() }
+    }
+
+    /// Hands the file to the system, which delivers it whenever the phone is next around.
+    private func queue(_ id: String, from store: RideStore, over session: WCSession) {
+        let isQueued = session.outstandingFileTransfers.contains { $0.file.metadata?["id"] as? String == id }
+        let url = store.rideURL(UUID(uuidString: id)!)
+        // It may have been deleted here meanwhile.
+        guard !isQueued, !handedOver.contains(id), FileManager.default.fileExists(atPath: url.path) else { return }
+        handedOver.insert(id)
+        session.transferFile(url, metadata: ["id": id])
+    }
+
+    private nonisolated static func ask(_ session: WCSession, _ message: [String: Any]) async throws -> [String: Any] {
+        try await withCheckedThrowingContinuation { continuation in
+            session.sendMessage(message, replyHandler: { continuation.resume(returning: $0) }, errorHandler: { continuation.resume(throwing: $0) })
+        }
+    }
+    #else
+    /// Nudges an open watch app to send anything missing.
+    func requestRides() {
+        guard isCounterpartInstalled, let session, session.isReachable else { return }
+        session.sendMessage(["sendRides": true], replyHandler: nil)
+    }
+
+    private func answer(_ message: [String: Any]) -> [String: Any] {
+        if let ids = message["have"] as? [String] { return ["missing": ids.filter { !hasRide($0) }] }
+        guard let id = message["ride"] as? String, let piece = message["piece"] as? Data,
+              let number = message["number"] as? Int, let count = message["count"] as? Int,
+              let data = assembler.add(piece, number: number, of: count, id: id) else { return [:] }
+        guard let ride = try? RideStore.decoder().decode(Ride.self, from: data) else { return ["saved": false] }
+        return ["saved": onRide(ride)]
     }
     #endif
 }
@@ -76,22 +165,33 @@ extension SyncService: WCSessionDelegate {
         // The file is deleted as soon as this returns, so read it here.
         guard let data = try? Data(contentsOf: file.fileURL),
               let ride = try? RideStore.decoder().decode(Ride.self, from: data) else { return }
-        Task { @MainActor in onRide(ride) }
+        Task { @MainActor in _ = onRide(ride) }
     }
 
     nonisolated func session(_ session: WCSession, didFinish transfer: WCSessionFileTransfer, error: Error?) {
-        guard error == nil, let id = transfer.file.metadata?["id"] as? String else { return }
-        Task { @MainActor in
-            let sent = UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? []
-            UserDefaults.standard.set(sent + [id], forKey: Self.sentKey)
-        }
+        // Delivered isn't the same as saved: the next check asks the phone. A failed one may be queued again.
+        guard error != nil, let id = transfer.file.metadata?["id"] as? String else { return }
+        Task { @MainActor in handedOver.remove(id) }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        guard session.isReachable else { return }
+        Task { @MainActor in onReady() }
     }
 
     #if os(watchOS)
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        if message["sendRides"] != nil { Task { @MainActor in onReady() } }
+    }
+
     nonisolated func sessionCompanionAppInstalledDidChange(_ session: WCSession) {
         Task { @MainActor in onReady() }
     }
     #else
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        Task { @MainActor in replyHandler(answer(message)) }
+    }
+
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         Task { @MainActor in onReady() }
     }

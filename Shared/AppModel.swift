@@ -27,7 +27,7 @@ final class AppModel {
     let group = GroupService()
     @ObservationIgnored let health: HealthService
     @ObservationIgnored let store: RideStore
-    @ObservationIgnored private let sync = SyncService()
+    let sync = SyncService()
     @ObservationIgnored private var isStampingSettings = false
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
     @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
@@ -133,9 +133,7 @@ final class AppModel {
         if settings.craft.tankCapacity > 0 {
             fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
         }
-        #if os(watchOS)
-        sync.sendUnsentRides(rides.map(\.id), from: store)
-        #endif
+        syncRides()
         Task {
             do {
                 try await health.endSession(saving: ride)
@@ -220,18 +218,29 @@ final class AppModel {
         return await Task.detached { try? store.load(id) }.value
     }
 
-    func update(_ ride: Ride) {
+    @discardableResult
+    func update(_ ride: Ride) -> Bool {
         do {
             try store.save(ride)
             reload()
+            return true
         } catch {
-            errorMessage = "Couldn't save your changes: \(error.localizedDescription)"
+            errorMessage = "Couldn't save the ride: \(error.localizedDescription)"
+            return false
         }
+    }
+
+    private static let deletedKey = "deletedRideIDs"
+
+    private func hasRide(_ id: String) -> Bool {
+        rides.contains { $0.id.uuidString == id } || (UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []).contains(id)
     }
 
     func delete(_ id: UUID) {
         do {
             try store.delete(id)
+            let deleted = UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? []
+            UserDefaults.standard.set(deleted + [id.uuidString], forKey: Self.deletedKey)
         } catch {
             errorMessage = "Couldn't delete the ride: \(error.localizedDescription)"
         }
@@ -239,6 +248,16 @@ final class AppModel {
     }
 
     // MARK: Sync
+
+    /// Gets watch rides onto the phone. Called whenever either app opens or the two come into range.
+    func syncRides() {
+        guard !ProcessInfo.processInfo.arguments.contains("-demo") else { return }
+        #if os(watchOS)
+        if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
+        #else
+        sync.requestRides()
+        #endif
+    }
 
     private func connectSync() {
         sync.onSettings = { [weak self] remote in
@@ -253,9 +272,7 @@ final class AppModel {
         sync.onReady = { [weak self] in
             guard let self else { return }
             if self.settings.modified > .distantPast { self.sync.send(settings: self.settings) }
-            #if os(watchOS)
-            self.sync.sendUnsentRides(self.rides.map(\.id), from: self.store)
-            #endif
+            self.syncRides()
         }
         #if os(watchOS)
         recorder.onSnapshot = { [weak self] live in
@@ -265,11 +282,12 @@ final class AppModel {
         #else
         recorder.onSnapshot = { [weak self] in self?.shareIfWanted($0) }
         sync.onRide = { [weak self] ride in
-            guard let self else { return }
-            // A resend must not overwrite a title or notes edited here.
-            if !self.rides.contains(where: { $0.id == ride.id }) { self.update(ride) }
+            guard let self else { return false }
             self.watchLive = nil
+            // A resend must not overwrite a title or notes edited here, or undo a delete.
+            return self.hasRide(ride.id.uuidString) || self.update(ride)
         }
+        sync.hasRide = { [weak self] in self?.hasRide($0) ?? false }
         sync.onLive = { [weak self] live in
             guard let self else { return }
             self.watchLive = live

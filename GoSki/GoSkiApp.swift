@@ -5,6 +5,7 @@ import SwiftUI
 struct GoSkiApp: App {
     @UIApplicationDelegateAdaptor private var delegate: PhoneDelegate
     @State private var model = AppModel.shared
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +15,7 @@ struct GoSkiApp: App {
                 .preferredColorScheme(.dark)
                 .fontDesign(.rounded)
         }
+        .onChange(of: phase, initial: true) { if phase == .active { model.syncRides() } }
     }
 }
 

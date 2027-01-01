@@ -8,6 +8,7 @@ import WatchKit
 struct GoSkiWatchApp: App {
     @WKApplicationDelegateAdaptor private var delegate: WatchDelegate
     @State private var model = AppModel.shared
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +17,7 @@ struct GoSkiWatchApp: App {
                 .tint(Style.accent)
                 .fontDesign(.rounded)
         }
+        .onChange(of: phase, initial: true) { if phase == .active { model.syncRides() } }
     }
 }
 
