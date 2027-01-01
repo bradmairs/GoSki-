@@ -3,14 +3,17 @@ import SwiftUI
 
 struct RecordsTab: View {
     @Environment(AppModel.self) private var model
+    @State private var ski: UUID?
 
     var body: some View {
         let units = model.settings.units
-        let bests = PersonalBests(model.rides, units: units)
+        let bests = PersonalBests(model.rides(on: ski), units: units)
         NavigationStack {
             List {
                 Group {
+                    SkiFilterPicker(ski: $ski)
                     if bests.rideCount > 0 {
+                        NavigationLink { SeasonView(ski: ski) } label: { Label("Season totals", systemImage: "calendar") }
                         Section("All time") {
                             LabeledContent("Rides", value: "\(bests.rideCount)")
                             LabeledContent("Distance", value: units.distanceText(bests.totalDistance))

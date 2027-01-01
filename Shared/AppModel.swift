@@ -28,15 +28,14 @@ final class AppModel {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
     }
 
-    /// Fuel in each ski's tank, 0...1, by ski ID. Full if not listed.
-    private var fuel: [String: Double] {
-        didSet { if !Self.isDemo { UserDefaults.standard.set(fuel, forKey: "fuelBySki") } }
+    private var fuel: FuelGauge {
+        didSet { if !Self.isDemo, let data = try? RideStore.encoder().encode(fuel) { UserDefaults.standard.set(data, forKey: "fuelGauge") } }
     }
 
     /// Fuel in the chosen ski before the next ride.
     var fuelFraction: Double {
-        get { fuel[settings.ski.id.uuidString] ?? 1 }
-        set { fuel[settings.ski.id.uuidString] = newValue }
+        get { fuel.level(of: settings.ski.id) }
+        set { fuel.set(newValue, for: settings.ski.id, at: .now) }
     }
 
     let recorder: RideRecorder
@@ -54,9 +53,10 @@ final class AppModel {
     private init() {
         let defaults = UserDefaults.standard
         settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
-        // Before there was a choice of ski there was one fuel level.
-        fuel = defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
-            ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1]
+        // Older versions kept a level for each ski without a date and, before there was a choice of ski, just one.
+        fuel = defaults.data(forKey: "fuelGauge").flatMap { try? RideStore.decoder().decode(FuelGauge.self, from: $0) }
+            ?? FuelGauge(levels: defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
+                ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1], since: .now)
         let health = HealthService()
         self.health = health
         recorder = RideRecorder(health: health)
@@ -286,10 +286,7 @@ final class AppModel {
         updated.countHours(of: ride.summary)
         if let course = ride.summary.course { updated.keep(course) }
         settings = updated
-        let ski = settings[ski: settings.skiID(of: ride.summary)]
-        if ski.craft.tankCapacity > 0 {
-            fuel[ski.id.uuidString] = max(0, (fuel[ski.id.uuidString] ?? 1) - ride.summary.fuelUsed / ski.craft.tankCapacity)
-        }
+        fuel.burn(ride.summary, on: settings[ski: settings.skiID(of: ride.summary)])
     }
 
     /// Puts a ride on another ski, whether it's saved yet or not.
@@ -458,11 +455,25 @@ final class AppModel {
         sync.activate()
     }
 
+    /// Rides may be put on another ski here or on the other device. Each keeps the fuel of the rides it recorded itself.
+    private func moveFuel(from old: RideSettings) {
+        guard old.rideSkis != settings.rideSkis else { return }
+        #if os(watchOS)
+        let own = RideSummary.Source.watch
+        #else
+        let own = RideSummary.Source.phone
+        #endif
+        for ride in rides where ride.source == own && old.skiID(of: ride) != settings.skiID(of: ride) {
+            fuel.move(ride, from: settings[ski: old.skiID(of: ride)], to: settings[ski: settings.skiID(of: ride)])
+        }
+    }
+
     private func settingsChanged(from old: RideSettings) {
         // Turned off, or moved to another group, here or on the other device.
         if old.groupID != nil, old.isSharing(at: .now), old.groupID != settings.groupID || !settings.isSharing(at: .now) {
             Task { await group.stopSharing() }
         }
+        moveFuel(from: old)
         if !isStampingSettings {
             // With @Observable this re-enters didSet, hence the flag.
             isStampingSettings = true

@@ -65,6 +65,8 @@ struct RootView: View {
                 NavigationStack { ServiceView(id: model.settings.skiID) }
             } else if AppModel.demoScreen == "records" {
                 NavigationStack { RecordsView() }
+            } else if AppModel.demoScreen == "season" {
+                NavigationStack { SeasonView() }
             } else if AppModel.demoScreen == "conditions" {
                 NavigationStack { ConditionsView() }
             } else {

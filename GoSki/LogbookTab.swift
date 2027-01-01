@@ -5,15 +5,18 @@ struct LogbookTab: View {
     @Environment(AppModel.self) private var model
     @State private var path = ["detail", "charts", "graphs", "map", "replay", "lapresults"].contains(AppModel.demoScreen)
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map(\.id) : []
+    @State private var ski = AppModel.demoScreen == "filter" ? AppModel.shared.settings.skis.last?.id : nil
 
     var body: some View {
+        let rides = model.rides(on: ski)
         NavigationStack(path: $path) {
             List {
-                ForEach(model.rides) { ride in
+                SkiFilterPicker(ski: $ski).listRowBackground(Color.white.opacity(0.06))
+                ForEach(rides) { ride in
                     NavigationLink(value: ride.id) { RideRow(ride: ride) }
                         .listRowBackground(Color.white.opacity(0.06))
                 }
-                .onDelete { offsets in offsets.map { model.rides[$0].id }.forEach(model.delete) }
+                .onDelete { offsets in offsets.map { rides[$0].id }.forEach(model.delete) }
             }
             .overlay {
                 if model.rides.isEmpty {

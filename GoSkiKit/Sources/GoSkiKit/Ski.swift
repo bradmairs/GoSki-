@@ -99,6 +99,17 @@ extension RideSettings {
         return skis.first { $0.id == id }?.name ?? ride.craftName
     }
 
+    /// Skis there are rides on, removed ones included, in the order they were added.
+    public func skis(riddenIn rides: [RideSummary]) -> [Ski] {
+        let used = Set(rides.map(skiID(of:)))
+        return skis.filter { used.contains($0.id) }
+    }
+
+    /// Rides on one ski, or all of them for nil.
+    public func rides(_ rides: [RideSummary], on ski: UUID?) -> [RideSummary] {
+        ski.map { id in rides.filter { skiID(of: $0) == id } } ?? rides
+    }
+
     /// Adds a finished ride's time to the ski it was on.
     public mutating func countHours(of ride: RideSummary) {
         self[ski: skiID(of: ride)].service.add(ride)

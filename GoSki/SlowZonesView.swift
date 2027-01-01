@@ -5,6 +5,9 @@ import SwiftUI
 struct SlowZonesView: View {
     @Environment(AppModel.self) private var model
     @State private var camera = MapCameraPosition.automatic
+    /// Where the finger went down, as a long press doesn't say.
+    @State private var touch = CGPoint.zero
+    @State private var added = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,17 +26,23 @@ struct SlowZonesView: View {
                     }
                 }
                 .mapControls { MapUserLocationButton() }
-                .onTapGesture { point in
-                    guard let place = proxy.convert(point, from: .local) else { return }
+                .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .local).onChanged {
+                    if touch != $0.startLocation { touch = $0.startLocation }
+                })
+                // Held, not tapped: a tap is too easy while moving the map. Moving the finger cancels it.
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5, maximumDistance: 8).onEnded { _ in
+                    guard let place = proxy.convert(touch, from: .local) else { return }
                     model.addSlowZone(at: Coordinate(latitude: place.latitude, longitude: place.longitude))
-                }
+                    added += 1
+                })
+                .sensoryFeedback(.success, trigger: added)
             }
             .frame(maxHeight: .infinity)
             List {
                 Section {
                     SlowZoneRows()
                 } footer: {
-                    Text("Tap the map to add a zone. These are your own reminders, not official limits. Check local rules and signs.")
+                    Text("Touch and hold the map to add a zone. These are your own reminders, not official limits. Check local rules and signs.")
                 }
                 .themedRow()
             }

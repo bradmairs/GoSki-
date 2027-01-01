@@ -3,12 +3,15 @@ import SwiftUI
 
 struct RecordsView: View {
     @Environment(AppModel.self) private var model
+    @State private var ski: UUID?
 
     var body: some View {
         let units = model.settings.units
-        let bests = PersonalBests(model.rides, units: units)
+        let bests = PersonalBests(model.rides(on: ski), units: units)
         List {
+            SkiFilterPicker(ski: $ski)
             if bests.rideCount > 0 {
+                NavigationLink { SeasonView(ski: ski) } label: { Label("Season totals", systemImage: "calendar") }
                 LabeledContent("Rides", value: "\(bests.rideCount)")
                 LabeledContent("Total", value: units.distanceText(bests.totalDistance))
                 if let ride = bests.topSpeed { LabeledContent("Max speed", value: units.speedText(ride.topSpeed)) }

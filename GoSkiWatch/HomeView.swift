@@ -179,8 +179,10 @@ struct SettingsView: View {
 
 struct LogbookView: View {
     @Environment(AppModel.self) private var model
+    @State private var ski: UUID?
 
     var body: some View {
+        let rides = model.rides(on: ski)
         List {
             if !model.sync.unconfirmed.isEmpty, model.sync.isCounterpartInstalled {
                 Button {
@@ -195,7 +197,8 @@ struct LogbookView: View {
                 }
                 .disabled(model.sync.isSending)
             }
-            ForEach(model.rides) { ride in
+            SkiFilterPicker(ski: $ski)
+            ForEach(rides) { ride in
                 NavigationLink(value: ride) {
                     VStack(alignment: .leading) {
                         Text(ride.start, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(.secondary)
@@ -205,7 +208,7 @@ struct LogbookView: View {
                     }
                 }
             }
-            .onDelete { offsets in offsets.map { model.rides[$0].id }.forEach(model.delete) }
+            .onDelete { offsets in offsets.map { rides[$0].id }.forEach(model.delete) }
         }
         .overlay {
             if model.rides.isEmpty { ContentUnavailableView("No rides yet", systemImage: "water.waves") }
