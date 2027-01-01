@@ -49,6 +49,7 @@ public final class RideEngine {
         startingFuel = settings.craft.tankCapacity * min(1, max(0, fuelFraction))
         summary = RideSummary(title: Self.defaultTitle(for: start), craftName: settings.craft.name, source: source, start: start, end: start)
         summary.mode = settings.mode
+        summary.skiID = settings.ski.id
         live.mode = settings.mode
         segmentStart = start
         live.fuelRemaining = startingFuel

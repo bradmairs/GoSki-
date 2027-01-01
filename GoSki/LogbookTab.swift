@@ -48,6 +48,7 @@ private struct RideRow: View {
                 if !ride.jumps.isEmpty { Label("\(ride.jumps.count)", systemImage: "arrow.up").accessibilityLabel("\(ride.jumps.count) jumps") }
             }
             .font(.subheadline)
+            if model.settings.skis.count > 1 { Label(model.settings.skiName(of: ride), systemImage: "water.waves").font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
@@ -138,6 +139,15 @@ struct RideDetailView: View {
             }
             if !summary.notes.isEmpty { Text(summary.notes) }
             SummaryTiles(summary: summary)
+            if model.settings.skis.count > 1 {
+                HStack {
+                    Text("Jet ski").font(.headline)
+                    Spacer()
+                    RideSkiPicker(ride: summary)
+                }
+                .padding()
+                .glassCard()
+            }
 
             if summary.averageHeartRate != nil {
                 section("Heart rate zones") { ZoneBars(seconds: summary.zoneSeconds) }
@@ -228,7 +238,6 @@ private struct EditRideView: View {
         NavigationStack {
             Form {
                 TextField("Title", text: $ride.summary.title)
-                TextField("Ski", text: $ride.summary.craftName)
                 TextField("Notes", text: $ride.summary.notes, axis: .vertical).lineLimit(4...10)
             }
             .navigationTitle("Edit ride")

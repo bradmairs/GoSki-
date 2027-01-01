@@ -1,37 +1,6 @@
 import GoSkiKit
 import SwiftUI
 
-/// The ski's details, so fuel estimates can be set up without the phone.
-struct SkiView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        @Bindable var model = model
-        let units = model.settings.units
-        Form {
-            TextField("Name", text: $model.settings.craft.name)
-            stepper("Tank", "L", $model.settings.craft.tankCapacity, in: 5...150, step: 1)
-            stepper("Burn at idle", "L/h", $model.settings.craft.idleBurn, in: 0...20, step: 0.5)
-            stepper("Burn flat out", "L/h", $model.settings.craft.fullBurn, in: 5...150, step: 1)
-            stepper("Top speed", units.speedLabel, Binding {
-                units.speed(model.settings.craft.maxSpeed).rounded()
-            } set: {
-                model.settings.craft.maxSpeed = units.metresPerSecond(fromSpeed: $0)
-            }, in: 10...150, step: 1)
-        }
-        .navigationTitle("My ski")
-    }
-
-    private func stepper(_ title: String, _ unit: String, _ value: Binding<Double>, in range: ClosedRange<Double>, step: Double) -> some View {
-        Stepper(value: value, in: range, step: step) {
-            VStack {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Text("\(value.wrappedValue.formatted(.number.precision(.fractionLength(0...1)))) \(unit)").font(.headline)
-            }
-        }
-    }
-}
-
 struct RecordsView: View {
     @Environment(AppModel.self) private var model
 

@@ -142,11 +142,12 @@ extension ServiceLog {
 
 struct ServiceView: View {
     @Environment(AppModel.self) private var model
+    let id: UUID
     @State private var confirms = false
 
     var body: some View {
         @Bindable var model = model
-        let log = model.settings.service
+        let log = model.settings[ski: id].service
         Form {
             Group {
                 Section {
@@ -158,10 +159,10 @@ struct ServiceView: View {
                     Button("Mark as serviced today", systemImage: "checkmark.seal.fill") { confirms = true }
                 }
                 Section {
-                    NumberField(title: "Engine hours", value: Binding { log.totalHours } set: { model.settings.service.setTotal($0) })
-                    NumberField(title: "Service every (h)", value: $model.settings.service.intervalHours)
-                    Stepper("Or every \(log.intervalMonths) months", value: $model.settings.service.intervalMonths, in: 1...36)
-                    Toggle("Remind me", isOn: $model.settings.service.isOn)
+                    NumberField(title: "Engine hours", value: Binding { log.totalHours } set: { model.settings[ski: id].service.setTotal($0) })
+                    NumberField(title: "Service every (h)", value: $model.settings[ski: id].service.intervalHours)
+                    Stepper("Or every \(log.intervalMonths) months", value: $model.settings[ski: id].service.intervalMonths, in: 1...36)
+                    Toggle("Remind me", isOn: $model.settings[ski: id].service.isOn)
                 } footer: {
                     Text("Set engine hours from your ski's own meter. Ride time is added after each saved ride. Check your manual for the right intervals.")
                 }
@@ -176,9 +177,9 @@ struct ServiceView: View {
             .themedRow()
         }
         .themedList()
-        .navigationTitle("Service")
+        .navigationTitle(model.settings.activeSkis.count > 1 ? model.settings[ski: id].name : "Service")
         .confirmationDialog("Log a service today?", isPresented: $confirms, titleVisibility: .visible) {
-            Button("Log service") { model.settings.service.markServiced(at: .now) }
+            Button("Log service") { model.settings[ski: id].service.markServiced(at: .now) }
         }
     }
 }

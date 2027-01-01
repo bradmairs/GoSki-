@@ -36,8 +36,8 @@ private struct StartView: View {
         ScrollView {
             VStack(spacing: 16) {
                 hero
-                if model.settings.service.status(at: .now) != .fine {
-                    NavigationLink { ServiceView() } label: {
+                if model.settings.ski.service.status(at: .now) != .fine {
+                    NavigationLink { ServiceView(id: model.settings.skiID) } label: {
                         Label(model.settings.service.message(at: .now), systemImage: "wrench.adjustable.fill")
                             .font(.headline).foregroundStyle(model.settings.service.color)
                             .frame(maxWidth: .infinity, alignment: .leading).padding().glassCard()
@@ -49,7 +49,7 @@ private struct StartView: View {
 
                 VStack(alignment: .leading) {
                     HStack {
-                        Label("Fuel in \(model.settings.craft.name)", systemImage: "fuelpump.fill")
+                        Label("Fuel in \(model.settings.ski.name)", systemImage: "fuelpump.fill")
                         Spacer()
                         Text(model.fuelFraction, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                     }
@@ -77,6 +77,7 @@ private struct StartView: View {
                 Text("Ready to ride?").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
             }
             Spacer(minLength: 30)
+            SkiPicker().tint(.white)
             ModePicker()
             Button {
                 run { try await model.health.startOnWatch() }
@@ -230,6 +231,15 @@ private struct FinishView: View {
         ScrollView {
             VStack(spacing: 16) {
                 Text("Nice ride!").font(.largeTitle.bold())
+                if model.settings.activeSkis.count > 1 {
+                    HStack {
+                        Text("Jet ski").font(.headline)
+                        Spacer()
+                        RideSkiPicker(ride: summary)
+                    }
+                    .padding()
+                    .glassCard()
+                }
                 SummaryTiles(summary: summary)
             }
             .padding()

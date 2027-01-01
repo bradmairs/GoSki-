@@ -124,6 +124,8 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     public var title: String
     public var notes = ""
     public var craftName = ""
+    /// nil on rides from before there was a choice of ski.
+    public var skiID: UUID?
     public var source: Source
     public var start: Date
     public var end: Date
@@ -299,7 +301,13 @@ public struct Craft: Codable, Hashable, Sendable {
 
 public struct RideSettings: Codable, Hashable, Sendable {
     public var units: UnitSystem = .metric
-    public var craft = Craft()
+    /// Every ski, removed ones included; see `activeSkis`. `craft` and `service` belong to the chosen one.
+    public var skis = [Ski(id: Ski.firstID, added: .distantPast)]
+    public var skiID = Ski.firstID
+    /// Rides moved to another ski after they were recorded, by ride ID.
+    public var rideSkis: [String: UUID] = [:]
+    /// Came from a version without a choice of ski.
+    var hasOneSki = false
     public var maxHeartRate = 190.0
     /// nil disables the alert.
     public var speedLimit: Double?
@@ -314,7 +322,6 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var courses: [Course] = []
     /// Course to race next; nil to mark a new line on the water.
     public var courseID: UUID?
-    public var service = ServiceLog()
     /// Shown to the rider's group.
     public var riderName = ""
     /// The iCloud group positions go to.
@@ -347,27 +354,6 @@ public struct RideSettings: Codable, Hashable, Sendable {
             courses.append(course)
         }
         courseID = course.id
-    }
-
-    /// Reads saved settings, filling anything a previous version didn't have from the defaults.
-    public static func decode(_ data: Data) throws -> RideSettings {
-        func merge(_ saved: Any, over base: Any) -> Any {
-            guard let saved = saved as? [String: Any], let base = base as? [String: Any] else { return saved }
-            return base.merging(saved) { merge($1, over: $0) }
-        }
-        let defaults = try JSONSerialization.jsonObject(with: RideStore.encoder().encode(RideSettings()))
-        let merged = try merge(JSONSerialization.jsonObject(with: data), over: defaults)
-        return try RideStore.decoder().decode(RideSettings.self, from: JSONSerialization.data(withJSONObject: merged))
-    }
-
-    /// Combines this device's settings with the other's: newest wins, but neither device's engine hours are lost.
-    public func merged(with other: RideSettings) -> RideSettings {
-        var result = other.modified > modified ? other : self
-        result.service.phoneHours = max(service.phoneHours, other.service.phoneHours)
-        result.service.watchHours = max(service.watchHours, other.service.watchHours)
-        // An old "on" from one device must never undo an "off" from the other.
-        result.shareEnded = [shareEnded, other.shareEnded].compactMap { $0 }.max()
-        return result
     }
 
     /// 0-to-X sprint targets suited to the chosen units: 30/50 mph, 50/80 km/h or 25/45 kn.

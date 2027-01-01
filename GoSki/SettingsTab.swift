@@ -10,27 +10,11 @@ struct SettingsTab: View {
         NavigationStack {
             Form {
                 Group {
+                    Section("Your jet skis") { SkiRows() }
                     Section {
                         NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
-                        NavigationLink { ServiceView() } label: { Label("Service", systemImage: "wrench.adjustable.fill").badge(Text(model.settings.service.message(at: .now))) }
                         NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
                     }
-                    Section {
-                        TextField("Name", text: $model.settings.craft.name)
-                        NumberField(title: "Tank (L)", value: $model.settings.craft.tankCapacity)
-                        NumberField(title: "Burn at idle (L/h)", value: $model.settings.craft.idleBurn)
-                        NumberField(title: "Burn flat out (L/h)", value: $model.settings.craft.fullBurn)
-                        NumberField(title: "Top speed (\(units.speedLabel))", value: Binding {
-                            units.speed(model.settings.craft.maxSpeed)
-                        } set: {
-                            model.settings.craft.maxSpeed = units.metresPerSecond(fromSpeed: $0)
-                        })
-                    } header: {
-                        Text("Your ski")
-                    } footer: {
-                        Text("Used to estimate fuel from your speed. It can't read your real gauge, so always check that too.")
-                    }
-
                     Section("Units") {
                         Picker("Units", selection: $model.settings.units) {
                             ForEach(UnitSystem.allCases, id: \.self) { Text($0.name) }

@@ -16,9 +16,11 @@ struct HomeView: View {
                         isStarting = false
                     }
                 } label: {
-                    Text(isStarting ? "Starting…" : "Start ride")
-                        .font(.title2.weight(.black))
-                        .frame(maxWidth: .infinity, minHeight: 84)
+                    VStack(spacing: 2) {
+                        Text(isStarting ? "Starting…" : "Start ride").font(.title2.weight(.black))
+                        if model.settings.activeSkis.count > 1 { Text(model.settings.ski.name).font(.caption.bold()).lineLimit(1) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 84)
                 }
                 .disabled(isStarting)
                 .listRowBackground(
@@ -29,9 +31,10 @@ struct HomeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 )
 
+                SkiPicker()
                 if model.settings.service.status(at: .now) != .fine {
                     NavigationLink {
-                        ServiceView()
+                        ServiceView(id: model.settings.skiID)
                     } label: {
                         Text(model.settings.service.message(at: .now)).font(.headline).foregroundStyle(model.settings.service.color)
                     }
@@ -82,14 +85,9 @@ struct HomeView: View {
                     Label("Courses", systemImage: "flag.checkered")
                 }
                 NavigationLink {
-                    ServiceView()
+                    List { SkiRows() }.navigationTitle("Jet skis")
                 } label: {
-                    Label("Service", systemImage: "wrench.adjustable.fill")
-                }
-                NavigationLink {
-                    SkiView()
-                } label: {
-                    Label("My ski", systemImage: "wrench.and.screwdriver.fill")
+                    Label("Jet skis", systemImage: "wrench.and.screwdriver.fill")
                 }
                 NavigationLink {
                     SettingsView()
@@ -196,6 +194,7 @@ struct LogbookView: View {
                     VStack(alignment: .leading) {
                         Text(ride.start, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(.secondary)
                         Text(model.settings.units.distanceText(ride.distance)).font(.headline)
+                        if model.settings.skis.count > 1 { Text(model.settings.skiName(of: ride)).font(.caption) }
                         Text("Top \(model.settings.units.speedText(ride.topSpeed))").font(.caption)
                     }
                 }
@@ -226,6 +225,7 @@ struct SummaryView: View {
                     RideCharts(points: chart, start: summary.start, units: model.settings.units, selection: $selection)
                 }
             }
+            RideSkiPicker(ride: summary)
             StatRows(summary: summary)
         }
         .navigationTitle(summary.title)
@@ -275,6 +275,7 @@ struct FinishView: View {
             List {
                 Button("Save ride", systemImage: "checkmark") { model.savePendingRide() }
                     .foregroundStyle(Style.accent)
+                RideSkiPicker(ride: summary)
                 StatRows(summary: summary)
                 Button("Discard", systemImage: "trash", role: .destructive) { confirmsDiscard = true }
             }

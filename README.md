@@ -30,6 +30,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Slow zones: circles on the map with their own limit; the watch buzzes every few seconds while you're over it
 - Lap racing: set a start line as you cross it, then see each lap live against your best
 - Tow: counts wakeboard and tube runs automatically, with time and speed
+- Several jet skis: pick one at the start of a ride; each has its own fuel, engine hours and service log, and a ride can be moved to another ski later
 - Service log: counts engine hours and reminds you by hours or months
 
 **Ride groups and live location** (iCloud)

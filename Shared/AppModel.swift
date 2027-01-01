@@ -18,9 +18,15 @@ final class AppModel {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
     }
 
-    /// Fuel in the tank before the next ride, 0...1.
+    /// Fuel in each ski's tank, 0...1, by ski ID. Full if not listed.
+    private var fuel: [String: Double] {
+        didSet { UserDefaults.standard.set(fuel, forKey: "fuelBySki") }
+    }
+
+    /// Fuel in the chosen ski before the next ride.
     var fuelFraction: Double {
-        didSet { UserDefaults.standard.set(fuelFraction, forKey: "fuelFraction") }
+        get { fuel[settings.ski.id.uuidString] ?? 1 }
+        set { fuel[settings.ski.id.uuidString] = newValue }
     }
 
     let recorder: RideRecorder
@@ -38,7 +44,9 @@ final class AppModel {
     private init() {
         let defaults = UserDefaults.standard
         settings = defaults.data(forKey: "settings").flatMap { try? RideSettings.decode($0) } ?? RideSettings()
-        fuelFraction = defaults.object(forKey: "fuelFraction") as? Double ?? 1
+        // Before there was a choice of ski there was one fuel level.
+        fuel = defaults.dictionary(forKey: "fuelBySki") as? [String: Double]
+            ?? [Ski.firstID.uuidString: defaults.object(forKey: "fuelFraction") as? Double ?? 1]
         let health = HealthService()
         self.health = health
         recorder = RideRecorder(health: health)
@@ -56,12 +64,18 @@ final class AppModel {
             fuelFraction = 0.9
             settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
                                   SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
+            settings.craft.name = "Blue ski"
             settings.service.startingHours = 46.2
+            let second = settings.addSki(at: .now)
+            settings[ski: second.id].craft.name = "Race ski"
+            settings[ski: second.id].service.startingHours = 12
             let lapStart = Date.now.addingTimeInterval(-3 * 86400)
             try? store.save(DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400)))
             for i in 0..<5 {
                 let start = Date.now.addingTimeInterval(-Double(i * 4 + 1) * 86400)
-                try? store.save(DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1)))
+                var ride = DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1))
+                if i % 2 == 1 { ride.summary.skiID = second.id }
+                try? store.save(ride)
             }
         }
         let recovered = store.recoverCheckpoint()
@@ -178,12 +192,30 @@ final class AppModel {
     /// Adds to engine hours, takes off fuel and keeps any new best lap.
     private func recordResults(of ride: Ride) {
         var updated = settings
-        updated.service.add(ride.summary)
+        updated.countHours(of: ride.summary)
         if let course = ride.summary.course { updated.keep(course) }
         settings = updated
-        if settings.craft.tankCapacity > 0 {
-            fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
+        let ski = settings[ski: settings.skiID(of: ride.summary)]
+        if ski.craft.tankCapacity > 0 {
+            fuel[ski.id.uuidString] = max(0, (fuel[ski.id.uuidString] ?? 1) - ride.summary.fuelUsed / ski.craft.tankCapacity)
         }
+    }
+
+    /// Puts a ride on another ski, whether it's saved yet or not.
+    func setSki(_ id: UUID, for ride: RideSummary) {
+        if pendingRide?.id == ride.id {
+            pendingRide?.summary.skiID = id
+            pendingRide?.summary.craftName = settings[ski: id].name
+            if let pendingRide { checkpoint(pendingRide) }
+        } else {
+            settings.move(ride, to: id)
+        }
+    }
+
+    /// The phone asked the watch to start. Its choice of ski and ride type may still be on the way.
+    func startRideFromPhone() async {
+        try? await Task.sleep(for: .seconds(1.5))
+        await startRide()
     }
 
     func discardPendingRide() {
@@ -321,10 +353,10 @@ final class AppModel {
         if !isStampingSettings {
             // With @Observable this re-enters didSet, hence the flag.
             isStampingSettings = true
-            settings.modified = .now
+            settings.stamp(since: old, at: .now)
             isStampingSettings = false
             sync.send(settings: settings)
         }
-        if let data = try? RideStore.encoder().encode(settings) { UserDefaults.standard.set(data, forKey: "settings") }
+        if let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
     }
 }

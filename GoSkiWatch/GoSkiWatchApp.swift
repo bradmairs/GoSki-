@@ -24,7 +24,7 @@ struct GoSkiWatchApp: App {
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     /// "Start on Apple Watch" was tapped on the phone.
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-        Task { @MainActor in await AppModel.shared.startRide() }
+        Task { @MainActor in await AppModel.shared.startRideFromPhone() }
     }
 
     func userDidAcceptCloudKitShare(with invitation: CKShare.Metadata) {
@@ -54,11 +54,13 @@ struct RootView: View {
             } else if AppModel.demoScreen == "charts", let ride = model.rides.first(where: { $0.laps == nil }) {
                 NavigationStack { ChartsDemo(summary: ride) }
             } else if AppModel.demoScreen == "ski" {
-                NavigationStack { SkiView() }
+                NavigationStack { SkiForm(id: model.settings.skiID) }
+            } else if AppModel.demoScreen == "skis" {
+                NavigationStack { List { SkiRows() }.navigationTitle("Jet skis") }
             } else if AppModel.demoScreen == "zones" {
                 NavigationStack { List { SlowZoneRows() }.navigationTitle("Slow zones") }
             } else if AppModel.demoScreen == "service" {
-                NavigationStack { ServiceView() }
+                NavigationStack { ServiceView(id: model.settings.skiID) }
             } else if AppModel.demoScreen == "records" {
                 NavigationStack { RecordsView() }
             } else if AppModel.demoScreen == "conditions" {

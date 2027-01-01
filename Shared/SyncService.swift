@@ -46,7 +46,7 @@ final class SyncService: NSObject {
     }
 
     func send(settings: RideSettings) {
-        guard isCounterpartInstalled, let data = try? RideStore.encoder().encode(settings) else { return }
+        guard isCounterpartInstalled, let data = try? settings.encoded() else { return }
         try? session?.updateApplicationContext(["settings": data])
     }
 

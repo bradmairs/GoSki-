@@ -366,3 +366,134 @@ final class ReliabilityTests: XCTestCase {
         }
     }
 }
+
+final class SkiTests: XCTestCase {
+    private func ride(_ hours: Double, skiID: UUID? = nil, source: RideSummary.Source = .watch) -> RideSummary {
+        var r = RideSummary(title: "", source: source, start: t0, end: t0.addingTimeInterval(hours * 3600))
+        r.activeDuration = hours * 3600
+        r.skiID = skiID
+        return r
+    }
+
+    /// Both devices on build 3, each with what the other may have missed.
+    private func oldData(hours: Double, modified: Double) -> Data {
+        Data(#"{"units":"metric","craft":{"name":"Spark","tankCapacity":30},"service":{"startingHours":40,"watchHours":\#(hours),"intervalHours":25,"entries":[{"id":"11111111-0000-0000-0000-000000000000","date":1000,"hours":30,"note":""}]},"modified":\#(modified)}"#.utf8)
+    }
+
+    func testUpdatingKeepsEverythingOnTheFirstSki() throws {
+        let phone = try RideSettings.decode(oldData(hours: 1, modified: 5_000_000))
+        let watch = try RideSettings.decode(oldData(hours: 3, modified: 4_000_000))
+        XCTAssertEqual(phone.skis.count, 1)
+        for merged in [phone.merged(with: watch), watch.merged(with: phone)] {
+            XCTAssertEqual(merged.skis.count, 1)
+            XCTAssertEqual(merged.craft.name, "Spark")
+            XCTAssertEqual(merged.craft.tankCapacity, 30)
+            XCTAssertEqual(merged.service.totalHours, 43)
+            XCTAssertEqual(merged.service.entries.count, 1)
+            XCTAssertEqual(merged.skiName(of: ride(1)), "Spark")
+        }
+        let again = try RideSettings.decode(phone.encoded())
+        XCTAssertEqual(again.skis.map(\.craft), phone.skis.map(\.craft))
+    }
+
+    func testDeviceStillOnTheOldVersionCantLoseSkis() throws {
+        var new = try RideSettings.decode(oldData(hours: 1, modified: 1_000))
+        let before = new
+        let second = new.addSki(at: t0)
+        new.skiID = second.id
+        new.stamp(since: before, at: t0)
+        // The old version still sees its ski.
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: new.encoded()) as? [String: Any])
+        XCTAssertEqual((sent["craft"] as? [String: Any])?["name"] as? String, "Spark")
+        // It records a ride and sends newer settings that know only one ski.
+        let old = try RideSettings.decode(oldData(hours: 2, modified: t0.timeIntervalSince1970 * 1000 + 60_000))
+        let merged = new.merged(with: old)
+        XCTAssertEqual(merged.skis.count, 2)
+        XCTAssertEqual(merged.skiID, second.id)
+        XCTAssertEqual(merged[ski: Ski.firstID].service.totalHours, 42)
+    }
+
+    func testBothDevicesChangingThingsApart() throws {
+        let base = RideSettings()
+        var phone = base
+        let second = phone.addSki(at: t0)
+        phone[ski: second.id].craft.name = "Racer"
+        phone.service.markServiced(at: t0)
+        phone[ski: Ski.firstID].craft.name = "Cruiser"
+        phone.stamp(since: base, at: t0)
+
+        // Later, out of range, the watch records a ride and changes a setting.
+        var watch = base
+        watch.countHours(of: ride(2, skiID: Ski.firstID))
+        watch.maxHeartRate = 170
+        watch.stamp(since: base, at: t0.addingTimeInterval(600))
+
+        let (a, b) = (phone.merged(with: watch), watch.merged(with: phone))
+        XCTAssertEqual(a, b, "both must settle on the same thing")
+        XCTAssertEqual(a.merged(with: b), a)
+        XCTAssertEqual(a.skis.map(\.name), ["Cruiser", "Racer"])
+        XCTAssertEqual(a[ski: Ski.firstID].service.totalHours, 2)
+        XCTAssertEqual(a[ski: Ski.firstID].service.entries.count, 1)
+        XCTAssertEqual(a.maxHeartRate, 170)
+    }
+
+    func testEqualTimesStillSettle() {
+        var a = RideSettings(), b = RideSettings()
+        a.craft.name = "A"
+        b.craft.name = "B"
+        a.stamp(since: RideSettings(), at: t0)
+        b.stamp(since: RideSettings(), at: t0)
+        XCTAssertEqual(a.merged(with: b), b.merged(with: a))
+    }
+
+    func testRemovingASkiKeepsItsRides() {
+        var s = RideSettings()
+        s.removeSki(Ski.firstID)
+        XCTAssertEqual(s.activeSkis.count, 1, "the last ski stays")
+        let second = s.addSki(at: t0)
+        s.skiID = second.id
+        let old = s
+        s.removeSki(second.id)
+        s.stamp(since: old, at: t0)
+        XCTAssertEqual(s.skiID, Ski.firstID)
+        XCTAssertEqual(s.skiName(of: ride(1, skiID: second.id)), "Ski 2")
+        // The other device edits it without having heard.
+        var other = old
+        other[ski: second.id].craft.name = "New name"
+        other.stamp(since: old, at: t0.addingTimeInterval(60))
+        XCTAssertEqual(s.merged(with: other).activeSkis.map(\.id), [Ski.firstID])
+        XCTAssertEqual(other.merged(with: s).skiID, Ski.firstID)
+        // Each removes the other's only ski.
+        var x = old, y = old
+        x.removeSki(Ski.firstID)
+        y.removeSki(second.id)
+        XCTAssertEqual(x.merged(with: y).activeSkis.count, 1)
+    }
+
+    func testMovingARideMovesItsHours() {
+        var s = RideSettings()
+        let second = s.addSki(at: t0)
+        let r = ride(2, skiID: Ski.firstID)
+        s.countHours(of: r)
+        let before = s
+        s.move(r, to: second.id)
+        s.move(r, to: second.id)
+        XCTAssertEqual(s[ski: Ski.firstID].service.totalHours, 0)
+        XCTAssertEqual(s[ski: second.id].service.totalHours, 2)
+        XCTAssertEqual(s.skiName(of: r), "Ski 2")
+        s.stamp(since: before, at: t0.addingTimeInterval(5))
+        XCTAssertEqual(before.merged(with: s)[ski: Ski.firstID].service.totalHours, 0)
+        XCTAssertEqual(before.merged(with: s).skiID(of: r), second.id)
+    }
+
+    func testRideIsRecordedOnTheChosenSki() {
+        var s = RideSettings()
+        let second = s.addSki(at: t0)
+        s.skiID = second.id
+        s.craft.tankCapacity = 20
+        let engine = RideEngine(settings: s, source: .watch, start: t0)
+        XCTAssertEqual(engine.ride(endingAt: t0.addingTimeInterval(60)).summary.skiID, second.id)
+        XCTAssertEqual(engine.snapshot(at: t0).fuelRemaining, 20)
+        XCTAssertEqual(s[ski: Ski.firstID].craft.tankCapacity, 70)
+    }
+}
