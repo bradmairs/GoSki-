@@ -63,7 +63,7 @@ jobs:
         run: xcodebuild build -quiet -project GoSki.xcodeproj -scheme ${{ matrix.scheme }} -destination 'generic/platform=${{ matrix.platform }}' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Take screenshots
         env:
-          ONLY: ${{ inputs.only }}
+          ONLY: ${{ matrix.scheme == 'GoSki' && inputs.only || '' }}
         run: |
           mkdir shots
           xcrun simctl bootstatus "$UDID" -b
