@@ -1,0 +1,61 @@
+import GoSkiKit
+import SwiftUI
+
+@main
+struct GoSkiApp: App {
+    @State private var model = AppModel.shared
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environment(model)
+                .tint(Style.accent)
+                .preferredColorScheme(.dark)
+                .fontDesign(.rounded)
+        }
+    }
+}
+
+struct ContentView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        @Bindable var recorder = model.recorder
+        TabView {
+            RideTab().tabItem { Label("Ride", systemImage: "water.waves") }
+            LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }
+            RecordsTab().tabItem { Label("Records", systemImage: "trophy.fill") }
+            SettingsTab().tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }
+        }
+        .alert("GoSki", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(recorder.errorMessage ?? "")
+        }
+        .alert("GoSki", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+}
+
+struct Tile: View {
+    let title: String
+    let value: String
+    var color = Color.primary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3.bold().monospacedDigit()).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .glassCard()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+let tileColumns = [GridItem(.adaptive(minimum: 105), spacing: 10)]

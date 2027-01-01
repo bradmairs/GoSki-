@@ -1,0 +1,72 @@
+import Foundation
+
+/// Rides as JSON files: `<id>.ride` holds everything, `<id>.summary` keeps the logbook list fast to load.
+public struct RideStore: Sendable {
+    public let directory: URL
+
+    public init(directory: URL) throws {
+        self.directory = directory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    public static func encoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return encoder
+    }
+
+    public static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return decoder
+    }
+
+    public func rideURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).ride") }
+    private func summaryURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).summary") }
+    private var checkpointURL: URL { directory.appendingPathComponent("unfinished") }
+
+    public func save(_ ride: Ride) throws {
+        try Self.encoder().encode(ride).write(to: rideURL(ride.id), options: .atomic)
+        try Self.encoder().encode(ride.summary).write(to: summaryURL(ride.id), options: .atomic)
+    }
+
+    public func load(_ id: UUID) throws -> Ride {
+        try Self.decoder().decode(Ride.self, from: Data(contentsOf: rideURL(id)))
+    }
+
+    public func delete(_ id: UUID) throws {
+        try FileManager.default.removeItem(at: rideURL(id))
+        try? FileManager.default.removeItem(at: summaryURL(id))
+    }
+
+    /// Newest first. Rebuilds any summary that is missing or unreadable from its ride file.
+    public func summaries() -> [RideSummary] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "ride" }.compactMap { file in
+            guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { return nil }
+            if let data = try? Data(contentsOf: summaryURL(id)),
+               let summary = try? Self.decoder().decode(RideSummary.self, from: data) { return summary }
+            guard let ride = try? load(id) else { return nil }
+            try? Self.encoder().encode(ride.summary).write(to: summaryURL(id), options: .atomic)
+            return ride.summary
+        }.sorted { $0.start > $1.start }
+    }
+
+    // MARK: Crash recovery
+
+    public func saveCheckpoint(_ ride: Ride) throws {
+        try Self.encoder().encode(ride).write(to: checkpointURL, options: .atomic)
+    }
+
+    public func clearCheckpoint() { try? FileManager.default.removeItem(at: checkpointURL) }
+
+    /// Files an interrupted ride into the logbook and returns it.
+    @discardableResult
+    public func recoverCheckpoint() -> Ride? {
+        guard let data = try? Data(contentsOf: checkpointURL),
+              let ride = try? Self.decoder().decode(Ride.self, from: data),
+              (try? save(ride)) != nil else { return nil }
+        clearCheckpoint()
+        return ride
+    }
+}

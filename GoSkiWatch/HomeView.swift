@@ -1,0 +1,211 @@
+import GoSkiKit
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isStarting = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack {
+            List {
+                Button {
+                    isStarting = true
+                    Task {
+                        await model.startRide()
+                        isStarting = false
+                    }
+                } label: {
+                    Text(isStarting ? "Starting…" : "Start ride")
+                        .font(.title2.weight(.black))
+                        .frame(maxWidth: .infinity, minHeight: 84)
+                }
+                .disabled(isStarting)
+                .listRowBackground(
+                    ZStack {
+                        Style.brand
+                        Waves()
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                )
+
+                NavigationLink {
+                    FuelView()
+                } label: {
+                    LabeledContent {
+                        Text(model.fuelFraction, format: .percent.precision(.fractionLength(0)))
+                    } label: {
+                        Label("Fuel", systemImage: "fuelpump.fill")
+                    }
+                }
+                NavigationLink {
+                    LogbookView()
+                } label: {
+                    LabeledContent {
+                        Text("\(model.rides.count)")
+                    } label: {
+                        Label("Logbook", systemImage: "book.fill")
+                    }
+                }
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
+            }
+            .containerBackground(Style.accent.gradient.opacity(0.35), for: .navigation)
+            .navigationTitle("GoSki")
+        }
+    }
+}
+
+struct FuelView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        VStack {
+            Gauge(value: model.fuelFraction) {
+                Image(systemName: "fuelpump.fill")
+            } currentValueLabel: {
+                Text(model.fuelFraction, format: .percent.precision(.fractionLength(0)))
+            }
+            .gaugeStyle(.accessoryCircular)
+            .tint(Gradient(colors: [.red, .yellow, .green]))
+            .scaleEffect(1.3)
+            .padding()
+            Stepper("Fuel level", value: $model.fuelFraction, in: 0...1, step: 0.125).labelsHidden()
+        }
+        .navigationTitle("Fuel now")
+    }
+}
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let units = model.settings.units
+        Form {
+            Picker("Units", selection: $model.settings.units) {
+                ForEach(UnitSystem.allCases, id: \.self) { Text($0.name) }
+            }
+            Picker("Speed alert", selection: limit($model.settings.speedLimit, to: units.speed, from: units.metresPerSecond(fromSpeed:))) {
+                Text("Off").tag(0)
+                ForEach(Array(stride(from: 5, through: 80, by: 5)), id: \.self) { Text("\($0) \(units.speedLabel)").tag($0) }
+            }
+            Picker("Distance alert", selection: limit($model.settings.maxDistanceFromLaunch, to: units.distance, from: units.metres(fromDistance:))) {
+                Text("Off").tag(0)
+                ForEach([1, 2, 3, 5, 10, 15, 20], id: \.self) { Text("\($0) \(units.distanceLabel)").tag($0) }
+            }
+            Stepper(value: $model.settings.maxHeartRate, in: 120...220, step: 1) {
+                Text("Max HR \(Int(model.settings.maxHeartRate))")
+            }
+            Toggle("High heart rate alert", isOn: $model.settings.highHeartRateAlert)
+            Toggle("Fuel alerts", isOn: $model.settings.fuelAlerts)
+            Toggle("Sunset alert", isOn: $model.settings.sunsetAlert)
+            Toggle("Jump haptics", isOn: $model.settings.jumpHaptics)
+            Toggle("Water Lock on start", isOn: $model.settings.autoWaterLock)
+        }
+        .navigationTitle("Settings")
+    }
+
+    /// Bridges an optional SI limit to a whole number in display units, where 0 means off.
+    private func limit(_ value: Binding<Double?>, to display: @escaping (Double) -> Double, from parse: @escaping (Double) -> Double) -> Binding<Int> {
+        Binding {
+            value.wrappedValue.map { Int(display($0).rounded()) } ?? 0
+        } set: {
+            value.wrappedValue = $0 == 0 ? nil : parse(Double($0))
+        }
+    }
+}
+
+struct LogbookView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            ForEach(model.rides) { ride in
+                NavigationLink(value: ride) {
+                    VStack(alignment: .leading) {
+                        Text(ride.start, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                        Text(model.settings.units.distanceText(ride.distance)).font(.headline)
+                        Text("Top \(model.settings.units.speedText(ride.topSpeed))").font(.caption)
+                    }
+                }
+            }
+            .onDelete { offsets in offsets.map { model.rides[$0].id }.forEach(model.delete) }
+        }
+        .overlay {
+            if model.rides.isEmpty { ContentUnavailableView("No rides yet", systemImage: "water.waves") }
+        }
+        .navigationTitle("Logbook")
+        .navigationDestination(for: RideSummary.self) { SummaryView(summary: $0) }
+    }
+}
+
+struct SummaryView: View {
+    @Environment(AppModel.self) private var model
+    let summary: RideSummary
+    @State private var ride: Ride?
+
+    var body: some View {
+        List {
+            if let ride, !ride.track.isEmpty {
+                RouteMap(ride: ride, maxPoints: 200).frame(height: 130).listRowInsets(EdgeInsets())
+            }
+            StatRows(summary: summary)
+        }
+        .navigationTitle(summary.title)
+        .task { ride = await model.loadRide(summary.id) }
+    }
+}
+
+struct StatRows: View {
+    @Environment(AppModel.self) private var model
+    let summary: RideSummary
+
+    var body: some View {
+        let units = model.settings.units
+        LabeledContent("Top speed", value: units.speedText(summary.topSpeed))
+        LabeledContent("Distance", value: units.distanceText(summary.distance))
+        LabeledContent("Time", value: Format.duration(summary.activeDuration))
+        LabeledContent("Avg moving", value: units.speedText(summary.averageMovingSpeed))
+        LabeledContent("Jumps", value: "\(summary.jumps.count)")
+        if let jump = summary.longestJump { LabeledContent("Best air", value: String(format: "%.1f s", jump.airtime)) }
+        LabeledContent("Turns / donuts", value: "\(summary.turns.count) / \(summary.donuts)")
+        ForEach(model.settings.launchTargets, id: \.self) { target in
+            if let launch = summary.bestLaunch(to: target) {
+                LabeledContent("0–\(Int(units.speed(target).rounded())) \(units.speedLabel)", value: String(format: "%.1f s", launch.duration))
+            }
+        }
+        if let average = summary.averageHeartRate, let peak = summary.maxHeartRate {
+            LabeledContent("Avg / max HR", value: "\(Int(average)) / \(Int(peak))")
+            ZoneBars(seconds: summary.zoneSeconds)
+        }
+        if let energy = summary.activeEnergy { LabeledContent("Active kcal", value: "\(Int(energy))") }
+        LabeledContent("Fuel (est.)", value: String(format: "%.1f L", summary.fuelUsed))
+        if let feel = summary.waterFeel { LabeledContent("Water", value: feel.rawValue) }
+    }
+}
+
+struct FinishView: View {
+    @Environment(AppModel.self) private var model
+    let summary: RideSummary
+    @State private var confirmsDiscard = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button("Save ride", systemImage: "checkmark") { model.savePendingRide() }
+                    .foregroundStyle(Style.accent)
+                StatRows(summary: summary)
+                Button("Discard", systemImage: "trash", role: .destructive) { confirmsDiscard = true }
+            }
+            .navigationTitle("Nice ride")
+            .confirmationDialog("Discard this ride?", isPresented: $confirmsDiscard) {
+                Button("Discard", role: .destructive) { model.discardPendingRide() }
+            }
+        }
+    }
+}

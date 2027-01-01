@@ -1,0 +1,222 @@
+import GoSkiKit
+import SwiftUI
+
+struct RideTab: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let ride = model.pendingRide {
+                    FinishView(summary: ride.summary)
+                } else if model.recorder.isActive {
+                    LiveView(live: model.recorder.snapshot, facing: model.recorder.facing, isRemote: false)
+                } else if let live = model.watchLive {
+                    LiveView(live: live, facing: nil, isRemote: true)
+                } else {
+                    StartView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(OceanBackground())
+            .navigationTitle(model.recorder.isActive ? "Riding" : model.watchLive != nil ? "Live from Apple Watch" : "GoSki")
+            .navigationBarTitleDisplayMode(model.recorder.isActive || model.watchLive != nil ? .inline : .large)
+        }
+    }
+}
+
+private struct StartView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isStarting = false
+
+    var body: some View {
+        @Bindable var model = model
+        ScrollView {
+            VStack(spacing: 16) {
+                hero
+                HealthCard()
+                ConditionsCard()
+
+                VStack(alignment: .leading) {
+                    HStack {
+                        Label("Fuel in \(model.settings.craft.name)", systemImage: "fuelpump.fill")
+                        Spacer()
+                        Text(model.fuelFraction, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                    }
+                    Slider(value: $model.fuelFraction, in: 0...1, step: 0.05) { Text("Fuel level") }
+                }
+                .padding()
+                .glassCard()
+
+                Text("The watch records heart rate and is the better jump sensor. If you ride with the phone, keep it in a waterproof case, fixed to you or the ski.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding()
+        }
+        .disabled(isStarting)
+    }
+
+    private var hero: some View {
+        VStack(spacing: 12) {
+            if let last = model.rides.first {
+                Text("LAST RIDE").font(.caption.bold()).foregroundStyle(.secondary)
+                Text(model.settings.units.speedText(last.topSpeed)).font(.system(size: 52, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
+                Text("top speed over \(model.settings.units.distanceText(last.distance))").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Text("Ready to ride?").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
+            }
+            Spacer(minLength: 30)
+            Button {
+                run { try await model.health.startOnWatch() }
+            } label: {
+                Label("Start on Apple Watch", systemImage: "applewatch").font(.title3).frame(maxWidth: .infinity, minHeight: 56)
+            }
+            .buttonStyle(BrandButtonStyle())
+            Button {
+                run { await model.startRide() }
+            } label: {
+                Label("Record with this iPhone", systemImage: "iphone").font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                    .background(.ultraThinMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 330)
+        .background(Waves())
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .glassCard(28)
+    }
+
+    private func run(_ action: @escaping () async throws -> Void) {
+        isStarting = true
+        Task {
+            do {
+                try await action()
+            } catch {
+                model.errorMessage = "Couldn't reach your Apple Watch. You can start the ride from GoSki on the watch itself. (\(error.localizedDescription))"
+            }
+            isStarting = false
+        }
+    }
+}
+
+struct LiveView: View {
+    @Environment(AppModel.self) private var model
+    let live: LiveSnapshot
+    let facing: Double?
+    let isRemote: Bool
+    @State private var confirmsEnd = false
+
+    var body: some View {
+        let units = model.settings.units
+        let target = live.overboard?.coordinate ?? live.launchPoint
+        ScrollView {
+            VStack(spacing: 14) {
+                if let alert = model.recorder.alert, !isRemote {
+                    Text(alert.message).font(.headline).padding().frame(maxWidth: .infinity)
+                        .background(alert.isWarning ? Style.danger : .purple, in: RoundedRectangle(cornerRadius: 14))
+                }
+                ZStack {
+                    SpeedDial(speed: live.speed, topSpeed: live.topSpeed, fullScale: model.settings.craft.maxSpeed, lineWidth: 20)
+                    VStack(spacing: 0) {
+                        Text(units.speed(live.speed), format: .number.precision(.fractionLength(0)))
+                            .font(.system(size: 112, weight: .black, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: live.speed))
+                            .animation(.smooth, value: live.speed)
+                        Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "WAITING FOR GPS")
+                            .font(.title3.bold())
+                            .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
+                    }
+                }
+                .frame(maxWidth: 340)
+                .aspectRatio(1, contentMode: .fit)
+
+                LazyVGrid(columns: tileColumns, spacing: 10) {
+                    Tile(title: "Time", value: Format.duration(live.elapsed))
+                    Tile(title: "Distance", value: units.distanceText(live.distance))
+                    Tile(title: "Top speed", value: units.speedText(live.topSpeed))
+                    if let bpm = live.heartRate { Tile(title: "Heart rate", value: "\(Int(bpm)) bpm", color: Style.zones[live.zone ?? 0]) }
+                    Tile(title: "Jumps", value: "\(live.jumpCount)")
+                    Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")
+                    Tile(title: "Max G", value: String(format: "%.1f", live.maxG))
+                    Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
+                    if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
+                }
+
+                HStack(spacing: 16) {
+                    if !isRemote {
+                        DirectionArrow(bearing: live.bearing(to: target), facing: facing, color: live.overboard == nil ? Style.accent : Style.danger)
+                            .frame(width: 50, height: 50)
+                    }
+                    VStack(alignment: .leading) {
+                        Text(live.overboard?.name ?? "Back to launch").font(.headline)
+                        if let distance = live.distance(to: target), let bearing = live.bearing(to: target) {
+                            Text("\(units.distanceText(distance)) \(Angle.compassPoint(bearing))").monospacedDigit()
+                        }
+                    }
+                    Spacer()
+                    if live.overboard != nil, !isRemote {
+                        Button("Everyone's safe") { model.recorder.clearOverboard() }.buttonStyle(.bordered).tint(.green)
+                    }
+                }
+                .padding()
+                .glassCard()
+
+                if !isRemote { controls }
+            }
+            .padding()
+        }
+        .confirmationDialog("End this ride?", isPresented: $confirmsEnd, titleVisibility: .visible) {
+            Button("End ride", role: .destructive) { model.endRide() }
+        }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 12) {
+            Button { model.recorder.markOverboard() } label: {
+                Label("Mark overboard", systemImage: "lifepreserver").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 56)
+            }
+            .tint(Style.danger)
+            HStack {
+                Button {
+                    model.recorder.phase == .paused ? model.recorder.resume() : model.recorder.pause()
+                } label: {
+                    Label(model.recorder.phase == .paused ? "Resume" : "Pause", systemImage: model.recorder.phase == .paused ? "play.fill" : "pause.fill")
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .tint(.gray)
+                Button { confirmsEnd = true } label: {
+                    Label("End", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .tint(.orange)
+            }
+        }
+        .buttonStyle(.borderedProminent)
+    }
+}
+
+private struct FinishView: View {
+    @Environment(AppModel.self) private var model
+    let summary: RideSummary
+    @State private var confirmsDiscard = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("Nice ride!").font(.largeTitle.bold())
+                SummaryTiles(summary: summary)
+                Button { model.savePendingRide() } label: {
+                    Text("Save ride").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(BrandButtonStyle())
+                Button("Discard", role: .destructive) { confirmsDiscard = true }
+            }
+            .padding()
+        }
+        .confirmationDialog("Discard this ride?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { model.discardPendingRide() }
+        }
+    }
+}

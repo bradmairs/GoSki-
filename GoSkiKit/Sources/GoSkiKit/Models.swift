@@ -1,0 +1,305 @@
+import Foundation
+
+// MARK: - Sensor input
+
+public struct LocationFix: Sendable {
+    public var time: Date
+    public var coordinate: Coordinate
+    /// m/s; negative when the GPS has no Doppler speed.
+    public var speed: Double
+    /// Degrees from true north; negative when unknown.
+    public var course: Double
+    public var horizontalAccuracy: Double
+
+    public init(time: Date, coordinate: Coordinate, speed: Double, course: Double, horizontalAccuracy: Double) {
+        self.time = time
+        self.coordinate = coordinate
+        self.speed = speed
+        self.course = course
+        self.horizontalAccuracy = horizontalAccuracy
+    }
+}
+
+public struct MotionSample: Sendable {
+    public var time: Date
+    /// Magnitude of total acceleration in g: 1 at rest, near 0 in free fall.
+    public var g: Double
+
+    public init(time: Date, g: Double) {
+        self.time = time
+        self.g = g
+    }
+}
+
+// MARK: - Recorded ride
+
+public struct TrackPoint: Codable, Hashable, Sendable {
+    public var time: Date
+    public var coordinate: Coordinate
+    public var speed: Double
+    public var course: Double?
+    public var heartRate: Double?
+    /// Increments after each pause so the map doesn't draw a line across the gap.
+    public var segment: Int
+
+    public init(time: Date, coordinate: Coordinate, speed: Double, course: Double?, heartRate: Double?, segment: Int) {
+        self.time = time
+        self.coordinate = coordinate
+        self.speed = speed
+        self.course = course
+        self.heartRate = heartRate
+        self.segment = segment
+    }
+}
+
+public struct Jump: Codable, Hashable, Sendable {
+    public var time: Date
+    public var airtime: TimeInterval
+    public var landingG: Double
+    public var speed: Double
+    public var coordinate: Coordinate?
+
+    /// Ballistic estimate assuming takeoff and landing at the same height.
+    public var height: Double { 9.80665 * airtime * airtime / 8 }
+}
+
+public struct Turn: Codable, Hashable, Sendable {
+    public var time: Date
+    /// Total heading change in degrees; positive is to starboard (right).
+    public var angle: Double
+    public var peakLateralG: Double
+    public var entrySpeed: Double
+
+    /// A full circle or more.
+    public var isDonut: Bool { abs(angle) >= 330 }
+}
+
+public struct Launch: Codable, Hashable, Sendable {
+    public var time: Date
+    /// Speed reached, in m/s.
+    public var target: Double
+    public var duration: TimeInterval
+}
+
+public struct Waypoint: Codable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable { case overboard, possibleFall, pin }
+
+    public var id = UUID()
+    public var kind: Kind
+    public var time: Date
+    public var coordinate: Coordinate
+
+    public init(kind: Kind, time: Date, coordinate: Coordinate) {
+        self.kind = kind
+        self.time = time
+        self.coordinate = coordinate
+    }
+
+    public var name: String {
+        switch kind {
+        case .overboard: "Overboard"
+        case .possibleFall: "Possible fall"
+        case .pin: "Pin"
+        }
+    }
+}
+
+public enum WaterFeel: String, Codable, Sendable {
+    case glassy = "Glassy", light = "Light chop", choppy = "Choppy", rough = "Rough"
+
+    init(roughness: Double) {
+        switch roughness {
+        case ..<0.12: self = .glassy
+        case ..<0.25: self = .light
+        case ..<0.45: self = .choppy
+        default: self = .rough
+        }
+    }
+}
+
+public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
+    public enum Source: String, Codable, Sendable { case watch, phone }
+
+    public var id = UUID()
+    public var title: String
+    public var notes = ""
+    public var craftName = ""
+    public var source: Source
+    public var start: Date
+    public var end: Date
+
+    public var activeDuration: TimeInterval = 0
+    public var movingDuration: TimeInterval = 0
+    public var distance: Double = 0
+    public var topSpeed: Double = 0
+    public var bestTenSeconds: Double = 0
+    public var furthestFromLaunch: Double = 0
+    public var maxG: Double = 0
+    public var waterFeel: WaterFeel?
+    public var fuelUsed: Double = 0
+
+    public var averageHeartRate: Double?
+    public var maxHeartRate: Double?
+    public var zoneSeconds: [TimeInterval] = Array(repeating: 0, count: HeartRateZones.count)
+    public var activeEnergy: Double?
+
+    public var jumps: [Jump] = []
+    public var turns: [Turn] = []
+    public var launches: [Launch] = []
+    public var waypoints: [Waypoint] = []
+
+    public var averageMovingSpeed: Double { movingDuration > 0 ? distance / movingDuration : 0 }
+    public var longestJump: Jump? { jumps.max { $0.airtime < $1.airtime } }
+    public var hardestTurn: Turn? { turns.max { $0.peakLateralG < $1.peakLateralG } }
+    public var donuts: Int { turns.filter(\.isDonut).count }
+
+    public func bestLaunch(to target: Double) -> Launch? {
+        launches.filter { abs($0.target - target) < 0.01 }.min { $0.duration < $1.duration }
+    }
+}
+
+public struct Ride: Codable, Identifiable, Sendable {
+    public var summary: RideSummary
+    public var track: [TrackPoint]
+    public var id: UUID { summary.id }
+
+    public init(summary: RideSummary, track: [TrackPoint]) {
+        self.summary = summary
+        self.track = track
+    }
+}
+
+// MARK: - Live data
+
+/// What the ride screens show; also sent from the watch to the phone once a second.
+public struct LiveSnapshot: Codable, Sendable {
+    public var isPaused = false
+    public var elapsed: TimeInterval = 0
+    public var speed: Double = 0
+    public var topSpeed: Double = 0
+    public var distance: Double = 0
+    public var heartRate: Double?
+    public var zone: Int?
+    public var activeEnergy: Double?
+    public var jumpCount = 0
+    public var lastJump: Jump?
+    public var turnCount = 0
+    public var donutCount = 0
+    public var maxG: Double = 0
+    public var fuelRemaining: Double = 0
+    public var fuelFraction: Double = 0
+    public var course: Double?
+    public var position: Coordinate?
+    public var launchPoint: Coordinate?
+    public var overboard: Waypoint?
+    public var sunset: Date?
+    public var hasGPS = false
+
+    public init() {}
+
+    public func distance(to target: Coordinate?) -> Double? {
+        guard let position, let target else { return nil }
+        return position.distance(to: target)
+    }
+
+    public func bearing(to target: Coordinate?) -> Double? {
+        guard let position, let target else { return nil }
+        return position.bearing(to: target)
+    }
+}
+
+public enum RideAlert: Hashable, Sendable {
+    case overSpeed, farFromLaunch, fuelTurnBack, fuelReserve, sunsetSoon, possibleFall, highHeartRate
+    case jump(airtime: TimeInterval)
+
+    public var message: String {
+        switch self {
+        case .overSpeed: "Over your speed limit"
+        case .farFromLaunch: "Far from launch"
+        case .fuelTurnBack: "A third of fuel used, think about heading back"
+        case .fuelReserve: "Fuel estimate is into reserve"
+        case .sunsetSoon: "Sunset in 30 minutes"
+        case .possibleFall: "Possible fall, location marked"
+        case .highHeartRate: "Heart rate is high"
+        case .jump(let airtime): String(format: "Jump! %.1fs air", airtime)
+        }
+    }
+
+    public var isWarning: Bool {
+        if case .jump = self { return false }
+        return true
+    }
+}
+
+// MARK: - Settings
+
+public struct Craft: Codable, Hashable, Sendable {
+    public var name = "My Ski"
+    /// Litres.
+    public var tankCapacity = 70.0
+    /// Litres per hour at idle.
+    public var idleBurn = 3.0
+    /// Litres per hour flat out.
+    public var fullBurn = 60.0
+    /// m/s.
+    public var maxSpeed = 29.0
+
+    public init() {}
+
+    /// Jet-pump drag rises steeply with speed, so burn is modelled as quadratic between idle and flat out.
+    public func burnPerHour(at speed: Double) -> Double {
+        let x = min(1, max(0, speed / max(1, maxSpeed)))
+        return idleBurn + max(0, fullBurn - idleBurn) * x * x
+    }
+}
+
+public struct RideSettings: Codable, Hashable, Sendable {
+    public var units: UnitSystem = .imperial
+    public var craft = Craft()
+    public var maxHeartRate = 190.0
+    /// nil disables the alert.
+    public var speedLimit: Double?
+    public var maxDistanceFromLaunch: Double?
+    public var highHeartRateAlert = false
+    public var fuelAlerts = true
+    public var sunsetAlert = true
+    public var jumpHaptics = true
+    public var autoWaterLock = true
+    /// Newest wins when the phone and watch disagree.
+    public var modified = Date.distantPast
+
+    public init() {}
+
+    /// 0-to-X sprint targets suited to the chosen units: 30/50 mph, 50/80 km/h or 25/45 kn.
+    public var launchTargets: [Double] { Self.launchTargets(for: units) }
+
+    public static func launchTargets(for units: UnitSystem) -> [Double] {
+        let values: [Double] = switch units {
+        case .imperial: [30, 50]
+        case .metric: [50, 80]
+        case .nautical: [25, 45]
+        }
+        return values.map(units.metresPerSecond(fromSpeed:))
+    }
+}
+
+public enum Energy {
+    /// Active kilocalories. Riding a jet ski is about 7 METs, of which 1 is resting metabolism.
+    public static func jetSkiing(kilograms: Double, duration: TimeInterval) -> Double {
+        (7 - 1) * kilograms * duration / 3600
+    }
+}
+
+public enum HeartRateZones {
+    public static let count = 5
+    public static let names = ["Warm up", "Easy", "Aerobic", "Threshold", "Max"]
+
+    /// Tanaka formula.
+    public static func estimatedMax(age: Int) -> Double { (208 - 0.7 * Double(age)).rounded() }
+
+    /// Zone index 0...4; zone 1 covers everything below 60% of max.
+    public static func zone(for bpm: Double, max maxHR: Double) -> Int {
+        guard maxHR > 0 else { return 0 }
+        return min(count - 1, max(0, Int((bpm / maxHR * 10 - 5).rounded(.down))))
+    }
+}

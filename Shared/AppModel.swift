@@ -1,0 +1,206 @@
+import Foundation
+import GoSkiKit
+import Observation
+
+@MainActor
+@Observable
+final class AppModel {
+    static let shared = AppModel()
+
+    private(set) var rides: [RideSummary] = []
+    private(set) var watchLive: LiveSnapshot?
+    var errorMessage: String?
+    /// A finished ride waiting for the rider to save or discard it.
+    var pendingRide: Ride?
+
+    var settings: RideSettings {
+        didSet { if settings != oldValue { settingsChanged() } }
+    }
+
+    /// Fuel in the tank before the next ride, 0...1.
+    var fuelFraction: Double {
+        didSet { UserDefaults.standard.set(fuelFraction, forKey: "fuelFraction") }
+    }
+
+    let recorder: RideRecorder
+    @ObservationIgnored let health: HealthService
+    @ObservationIgnored let store: RideStore
+    @ObservationIgnored private let sync = SyncService()
+    @ObservationIgnored private var isStampingSettings = false
+    @ObservationIgnored private var watchLiveReceived = Date.distantPast
+    @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
+
+    private init() {
+        let defaults = UserDefaults.standard
+        settings = defaults.data(forKey: "settings").flatMap { try? RideStore.decoder().decode(RideSettings.self, from: $0) } ?? RideSettings()
+        fuelFraction = defaults.object(forKey: "fuelFraction") as? Double ?? 1
+        let health = HealthService()
+        self.health = health
+        recorder = RideRecorder(health: health)
+
+        let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
+        let base = isDemo ? FileManager.default.temporaryDirectory.appending(path: "demo-\(UUID())") : URL.documentsDirectory
+        do {
+            store = try RideStore(directory: base.appending(path: "Rides"))
+        } catch {
+            fatalError("Can't create the ride folder: \(error)")
+        }
+        if isDemo {
+            for i in 0..<5 {
+                let start = Date.now.addingTimeInterval(-Double(i * 4 + 1) * 86400)
+                try? store.save(DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1)))
+            }
+        }
+        store.recoverCheckpoint()
+        reload()
+
+        recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
+        connectSync()
+    }
+
+    // MARK: Riding
+
+    func startRide() async {
+        guard pendingRide == nil else { return }
+        await recorder.start(settings: settings, fuelFraction: fuelFraction)
+    }
+
+    func endRide() {
+        pendingRide = recorder.finish()
+        // Until the rider chooses, a crash or a dead battery must not lose the ride.
+        if let pendingRide { checkpoint(pendingRide) }
+        #if os(iOS)
+        Task {
+            guard let ride = pendingRide, ride.summary.activeEnergy == nil,
+                  let energy = await health.estimatedEnergy(movingDuration: ride.summary.movingDuration),
+                  pendingRide?.id == ride.id else { return }
+            pendingRide?.summary.activeEnergy = energy
+        }
+        #endif
+    }
+
+    func savePendingRide() {
+        guard let ride = pendingRide else { return }
+        do {
+            try store.save(ride)
+        } catch {
+            errorMessage = "Couldn't save the ride: \(error.localizedDescription)"
+            return
+        }
+        pendingRide = nil
+        discardCheckpoint()
+        reload()
+        if settings.craft.tankCapacity > 0 {
+            fuelFraction = max(0, fuelFraction - ride.summary.fuelUsed / settings.craft.tankCapacity)
+        }
+        #if os(watchOS)
+        sync.sendUnsentRides(rides.map(\.id), from: store)
+        #endif
+        Task {
+            do {
+                try await health.endSession(saving: ride)
+            } catch {
+                errorMessage = "The ride is saved in GoSki, but not in Health: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func discardPendingRide() {
+        pendingRide = nil
+        discardCheckpoint()
+        Task { try? await health.endSession(saving: nil) }
+    }
+
+    private func checkpoint(_ ride: Ride) {
+        let (store, previous) = (store, checkpointWrite)
+        checkpointWrite = Task.detached(priority: .utility) {
+            await previous?.value
+            try? store.saveCheckpoint(ride)
+        }
+    }
+
+    /// Runs after any write still in flight, which would otherwise bring the file back.
+    private func discardCheckpoint() {
+        let (store, previous) = (store, checkpointWrite)
+        checkpointWrite = Task.detached(priority: .utility) {
+            await previous?.value
+            store.clearCheckpoint()
+        }
+    }
+
+    // MARK: Logbook
+
+    func reload() { rides = store.summaries() }
+
+    func loadRide(_ id: UUID) async -> Ride? {
+        let store = store
+        return await Task.detached { try? store.load(id) }.value
+    }
+
+    func update(_ ride: Ride) {
+        do {
+            try store.save(ride)
+            reload()
+        } catch {
+            errorMessage = "Couldn't save your changes: \(error.localizedDescription)"
+        }
+    }
+
+    func delete(_ id: UUID) {
+        do {
+            try store.delete(id)
+        } catch {
+            errorMessage = "Couldn't delete the ride: \(error.localizedDescription)"
+        }
+        reload()
+    }
+
+    // MARK: Sync
+
+    private func connectSync() {
+        sync.onSettings = { [weak self] remote in
+            guard let self, remote.modified > self.settings.modified else { return }
+            self.isStampingSettings = true
+            self.settings = remote
+            self.isStampingSettings = false
+        }
+        sync.onReady = { [weak self] in
+            guard let self else { return }
+            if self.settings.modified > .distantPast { self.sync.send(settings: self.settings) }
+            #if os(watchOS)
+            self.sync.sendUnsentRides(self.rides.map(\.id), from: self.store)
+            #endif
+        }
+        #if os(watchOS)
+        recorder.onSnapshot = { [weak self] in self?.sync.send(live: $0) }
+        #else
+        sync.onRide = { [weak self] ride in
+            guard let self else { return }
+            // A resend must not overwrite a title or notes edited here.
+            if !self.rides.contains(where: { $0.id == ride.id }) { self.update(ride) }
+            self.watchLive = nil
+        }
+        sync.onLive = { [weak self] live in
+            guard let self else { return }
+            self.watchLive = live
+            self.watchLiveReceived = .now
+            Task {
+                try? await Task.sleep(for: .seconds(10))
+                if Date.now.timeIntervalSince(self.watchLiveReceived) >= 9.5 { self.watchLive = nil }
+            }
+        }
+        #endif
+        sync.activate()
+    }
+
+    private func settingsChanged() {
+        if !isStampingSettings {
+            // With @Observable this re-enters didSet, hence the flag.
+            isStampingSettings = true
+            settings.modified = .now
+            isStampingSettings = false
+            sync.send(settings: settings)
+        }
+        if let data = try? RideStore.encoder().encode(settings) { UserDefaults.standard.set(data, forKey: "settings") }
+    }
+}

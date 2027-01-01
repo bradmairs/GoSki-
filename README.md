@@ -1,0 +1,56 @@
+# GoSki
+
+A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the phone on shore: the watch app records, stores and shows rides on its own.
+
+## What it does
+
+**While you ride**
+- Speed dial, top speed, distance, time, heart rate and zone
+- Jump detection with airtime, estimated height and landing G
+- Turns, donuts, lateral G, and 0–30 / 0–50 mph launch times (or the km/h and knot equivalents)
+- Arrow and distance back to launch
+- **Overboard** button that marks the spot and points back to it; a hard impact followed by a sudden stop marks it automatically
+- Fuel estimate based on your ski's burn rate, with a warning once a third is used
+- Alerts for speed, distance from launch, sunset and high heart rate
+- Water Lock when the ride starts, so spray can't press buttons
+
+**Afterwards**
+- Speed-coloured route map, speed and heart rate charts, zones, fastest runs, biggest jumps
+- Logbook and personal records
+- Share a ride card (route shape only, no map) or a GPX file
+
+**Apple Health and Fitness**
+- Rides are saved as Water Sports workouts with route, speed, calories and, from the watch, heart rate
+- iPhone start screen shows today's Activity rings
+- Max heart rate can be estimated from your age; iPhone-recorded rides estimate calories from your weight
+- "Hey Siri, start a ride in GoSki", also in Shortcuts
+
+**Before you launch:** wind, gusts, waves and water temperature on the iPhone, fetched only when you tap.
+
+## Run it
+
+Needs Xcode 16 or later, iOS 17+, watchOS 10+.
+
+1. Open `GoSki.xcodeproj`.
+2. For both the **GoSki** and **GoSkiWatch** targets, pick your team under *Signing & Capabilities*. If the bundle ID is taken, change it on both; the watch ID must be the phone ID plus `.watchkitapp`, and the watch target's `WKCompanionAppBundleIdentifier` build setting must match the phone ID.
+3. Run the **GoSki** scheme on your iPhone to install both apps, or **GoSkiWatch** for the watch alone.
+
+To see the app with sample rides, add `-demo` to the scheme's launch arguments.
+
+## Layout
+
+| Folder | Contents |
+| --- | --- |
+| `GoSkiKit` | Ride engine, detectors, storage, GPX. Plain Swift with tests: `swift test --package-path GoSkiKit` |
+| `Shared` | Sensors, Health, watch–phone sync and design, used by both apps |
+| `GoSki` | iPhone screens |
+| `GoSkiWatch` | Watch screens |
+
+New files added to these folders are picked up by Xcode automatically.
+
+## Know before you rely on it
+
+- Jump, fall and turn thresholds (`Detectors.swift`) come from physics and simulated rides. They need tuning with real ones.
+- Fuel is an estimate from speed. It doesn't read the ski's gauge.
+- GoSki marks positions; it does not call for help. It is not safety equipment.
+- Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent. Get a paid plan or switch to WeatherKit before charging for the app.

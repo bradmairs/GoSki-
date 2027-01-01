@@ -1,0 +1,176 @@
+import GoSkiKit
+import SwiftUI
+import WatchKit
+
+/// Pages scroll with the Digital Crown, which works with wet hands when the touchscreen doesn't.
+struct RideView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TabView {
+            SpeedPage().containerBackground(Style.accent.gradient.opacity(0.35), for: .tabView)
+            StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView)
+            NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView)
+            ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView)
+        }
+        .tabViewStyle(.verticalPage)
+        .overlay(alignment: .top) {
+            if let alert = model.recorder.alert {
+                Text(alert.message)
+                    .font(.caption.bold())
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(alert.isWarning ? Style.danger : .purple, in: RoundedRectangle(cornerRadius: 12))
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.default, value: model.recorder.alert)
+    }
+}
+
+private struct SpeedPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let live = model.recorder.snapshot
+        let units = model.settings.units
+        VStack(spacing: 2) {
+            HStack {
+                Text(Format.duration(live.elapsed)).foregroundStyle(live.isPaused ? .yellow : .primary)
+                Spacer()
+                if let bpm = live.heartRate {
+                    Label("\(Int(bpm))", systemImage: "heart.fill").foregroundStyle(Style.zones[live.zone ?? 0])
+                }
+            }
+            .font(.headline.monospacedDigit())
+
+            ZStack {
+                SpeedDial(speed: live.speed, topSpeed: live.topSpeed, fullScale: model.settings.craft.maxSpeed, lineWidth: 9)
+                VStack(spacing: -4) {
+                    Text(units.speed(live.speed), format: .number.precision(.fractionLength(0)))
+                        .font(.system(size: 54, weight: .black, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .contentTransition(.numericText(value: live.speed))
+                        .animation(.smooth, value: live.speed)
+                    Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
+                        .font(.caption2.bold())
+                        .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                Stat(title: "TOP", value: String(format: "%.1f", units.speed(live.topSpeed)))
+                Spacer()
+                Stat(title: units.distanceLabel.uppercased(), value: String(format: "%.2f", units.distance(live.distance)))
+            }
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+private struct StatsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let live = model.recorder.snapshot
+        Grid(horizontalSpacing: 12, verticalSpacing: 10) {
+            GridRow {
+                Stat(title: "JUMPS", value: "\(live.jumpCount)")
+                Stat(title: "LAST AIR", value: live.lastJump.map { String(format: "%.1fs", $0.airtime) } ?? "–")
+            }
+            GridRow {
+                Stat(title: "TURNS", value: "\(live.turnCount)")
+                Stat(title: "DONUTS", value: "\(live.donutCount)")
+            }
+            GridRow {
+                Stat(title: "MAX G", value: String(format: "%.1f", live.maxG))
+                Stat(title: "KCAL", value: live.activeEnergy.map { "\(Int($0))" } ?? "–")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct NavigationPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let recorder = model.recorder
+        let live = recorder.snapshot
+        let target = live.overboard?.coordinate ?? live.launchPoint
+        VStack(spacing: 4) {
+            Text(live.overboard?.name.uppercased() ?? "BACK TO LAUNCH")
+                .font(.caption.bold())
+                .foregroundStyle(live.overboard == nil ? Style.accent : Style.danger)
+            DirectionArrow(bearing: live.bearing(to: target), facing: recorder.facing, color: live.overboard == nil ? Style.accent : Style.danger)
+                .frame(maxHeight: 70)
+            Text(live.distance(to: target).map(model.settings.units.distanceText) ?? "–").font(.title3.bold().monospacedDigit())
+            if live.overboard != nil {
+                Button("Everyone's safe") { recorder.clearOverboard() }.tint(.green)
+            } else {
+                HStack {
+                    Label(live.fuelFraction.formatted(.percent.precision(.fractionLength(0))), systemImage: "fuelpump.fill")
+                    Spacer()
+                    if let sunset = live.sunset { Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset.fill") }
+                }
+                .font(.caption)
+            }
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+private struct ControlsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmsEnd = false
+
+    var body: some View {
+        let recorder = model.recorder
+        Grid {
+            GridRow {
+                control("Overboard", "lifepreserver", Style.danger) { recorder.markOverboard() }
+                control("Lock", "drop.fill", .cyan) { WKInterfaceDevice.current().enableWaterLock() }
+            }
+            GridRow {
+                if recorder.phase == .paused {
+                    control("Resume", "play.fill", .green) { recorder.resume() }
+                } else {
+                    control("Pause", "pause.fill", .yellow) { recorder.pause() }
+                }
+                control("End", "stop.fill", .orange) { confirmsEnd = true }
+            }
+        }
+        .confirmationDialog("End this ride?", isPresented: $confirmsEnd) {
+            Button("End ride", role: .destructive) { model.endRide() }
+        }
+    }
+
+    private func control(_ title: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.title3)
+                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .tint(color.opacity(0.35))
+    }
+}
+
+private struct Stat: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(value).font(.title3.bold().monospacedDigit())
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

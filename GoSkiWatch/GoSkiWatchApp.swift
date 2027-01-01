@@ -1,0 +1,58 @@
+import GoSkiKit
+import HealthKit
+import SwiftUI
+import WatchKit
+
+@main
+struct GoSkiWatchApp: App {
+    @WKApplicationDelegateAdaptor private var delegate: WatchDelegate
+    @State private var model = AppModel.shared
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .tint(Style.accent)
+                .fontDesign(.rounded)
+        }
+    }
+}
+
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    /// "Start on Apple Watch" was tapped on the phone.
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        Task { @MainActor in await AppModel.shared.startRide() }
+    }
+
+    func handleActiveWorkoutRecovery() {
+        Task { @MainActor in await AppModel.shared.health.closeInterruptedSession() }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        @Bindable var recorder = model.recorder
+        Group {
+            if let ride = model.pendingRide {
+                FinishView(summary: ride.summary)
+            } else if recorder.isActive {
+                RideView()
+            } else {
+                HomeView()
+            }
+        }
+        .alert("GoSki", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(recorder.errorMessage ?? "")
+        }
+        .alert("GoSki", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+    }
+}

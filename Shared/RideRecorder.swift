@@ -1,0 +1,243 @@
+import CoreLocation
+import CoreMotion
+import GoSkiKit
+import HealthKit
+import Observation
+#if os(watchOS)
+import WatchKit
+#else
+import UIKit
+#endif
+
+/// Connects this device's sensors to a `RideEngine`. Used unchanged by the watch and the phone;
+/// only the watch has a live workout session, which is what supplies heart rate and keeps it running in the background.
+@MainActor
+@Observable
+final class RideRecorder: NSObject {
+    enum Phase { case idle, recording, paused }
+
+    private(set) var phase = Phase.idle
+    private(set) var snapshot = LiveSnapshot()
+    private(set) var alert: RideAlert?
+    private(set) var compassHeading: Double?
+    private(set) var authorization = CLAuthorizationStatus.notDetermined
+    var errorMessage: String?
+
+    @ObservationIgnored var onSnapshot: (LiveSnapshot) -> Void = { _ in }
+    @ObservationIgnored var onCheckpoint: (Ride) -> Void = { _ in }
+
+    @ObservationIgnored private let location = CLLocationManager()
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private let health: HealthService
+    @ObservationIgnored private var engine: RideEngine?
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var alertExpiry: Date?
+    @ObservationIgnored private var isStarting = false
+
+    init(health: HealthService) {
+        self.health = health
+        super.init()
+        location.delegate = self
+        location.desiredAccuracy = kCLLocationAccuracyBest
+        location.activityType = .otherNavigation
+        authorization = location.authorizationStatus
+        health.onHeartRate = { [weak self] bpm, time in self?.engine?.ingest(heartRate: bpm, at: time) }
+        health.onActiveEnergy = { [weak self] kcal in self?.engine?.update(activeEnergy: kcal) }
+    }
+
+    var isActive: Bool { phase != .idle }
+
+    /// Direction of travel when moving, otherwise where the device points.
+    var facing: Double? {
+        if snapshot.speed > 2, let course = snapshot.course { return course }
+        return compassHeading ?? snapshot.course
+    }
+
+    func requestLocationPermission() {
+        if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() }
+    }
+
+    func start(settings: RideSettings, fuelFraction: Double) async {
+        guard phase == .idle, !isStarting else { return }
+        isStarting = true
+        defer { isStarting = false }
+
+        guard ![.denied, .restricted].contains(location.authorizationStatus) else {
+            errorMessage = "GoSki needs location access to track your ride. Turn it on in Settings › Privacy › Location Services."
+            return
+        }
+        requestLocationPermission()
+
+        let source: RideSummary.Source
+        #if os(watchOS)
+        source = .watch
+        #else
+        source = .phone
+        #endif
+
+        await health.requestAuthorization()
+        #if os(watchOS)
+        do {
+            try await health.startSession(at: .now)
+        } catch {
+            // Without a workout session watchOS would suspend the app mid-ride.
+            errorMessage = "Couldn't start the workout: \(error.localizedDescription)"
+            return
+        }
+        #else
+        UIApplication.shared.isIdleTimerDisabled = true
+        #endif
+
+        let engine = RideEngine(settings: settings, source: source, start: .now, fuelFraction: fuelFraction)
+        self.engine = engine
+        phase = .recording
+        snapshot = engine.snapshot(at: .now)
+
+        location.allowsBackgroundLocationUpdates = true
+        #if os(iOS)
+        location.pausesLocationUpdatesAutomatically = false
+        location.showsBackgroundLocationIndicator = true
+        #endif
+        location.startUpdatingLocation()
+        if CLLocationManager.headingAvailable() { location.startUpdatingHeading() }
+        startMotion()
+        startTicker()
+
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(.start)
+        if settings.autoWaterLock { WKInterfaceDevice.current().enableWaterLock() }
+        #endif
+    }
+
+    func pause() {
+        guard phase == .recording else { return }
+        engine?.pause(at: .now)
+        phase = .paused
+        health.pause()
+        tick()
+    }
+
+    func resume() {
+        guard phase == .paused else { return }
+        engine?.resume(at: .now)
+        phase = .recording
+        health.resume()
+        tick()
+    }
+
+    /// Marks where someone went in and points navigation at it.
+    func markOverboard() {
+        guard let engine else { return }
+        if engine.mark(.overboard, at: .now) == nil {
+            errorMessage = "No GPS fix yet, so the position couldn't be marked."
+        } else {
+            playHaptic(warning: true)
+        }
+        tick()
+    }
+
+    func clearOverboard() {
+        engine?.clearOverboard()
+        tick()
+    }
+
+    /// Stops recording. Returns the finished ride; the caller decides whether to keep it.
+    func finish() -> Ride? {
+        guard let engine else { return nil }
+        let ride = engine.ride(endingAt: .now)
+        self.engine = nil
+        phase = .idle
+        ticker?.cancel()
+        location.stopUpdatingLocation()
+        location.stopUpdatingHeading()
+        location.allowsBackgroundLocationUpdates = false
+        motion.stopDeviceMotionUpdates()
+        alert = nil
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(.stop)
+        #else
+        UIApplication.shared.isIdleTimerDisabled = false
+        #endif
+        return ride
+    }
+
+    private func startMotion() {
+        guard motion.isDeviceMotionAvailable else { return }
+        motion.deviceMotionUpdateInterval = 1 / 50
+        // Motion timestamps count from boot.
+        let boot = Date.now.addingTimeInterval(-ProcessInfo.processInfo.systemUptime)
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let data else { return }
+            let (a, g) = (data.userAcceleration, data.gravity)
+            let total = (pow(a.x + g.x, 2) + pow(a.y + g.y, 2) + pow(a.z + g.z, 2)).squareRoot()
+            let sample = MotionSample(time: boot.addingTimeInterval(data.timestamp), g: total)
+            MainActor.assumeIsolated { self?.engine?.ingest(sample) }
+        }
+    }
+
+    private func startTicker() {
+        ticker = Task { [weak self] in
+            var seconds = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                self.tick()
+                seconds += 1
+                if seconds % 60 == 0, let ride = self.engine?.ride(endingAt: .now) { self.onCheckpoint(ride) }
+            }
+        }
+    }
+
+    private func tick() {
+        guard let engine else { return }
+        snapshot = engine.snapshot(at: .now)
+        onSnapshot(snapshot)
+        let new = engine.drainAlerts()
+        if let next = new.first(where: \.isWarning) ?? new.last {
+            alert = next
+            alertExpiry = .now.addingTimeInterval(6)
+            playHaptic(warning: next.isWarning)
+        } else if let alertExpiry, alertExpiry < .now {
+            alert = nil
+            self.alertExpiry = nil
+        }
+    }
+
+    private func playHaptic(warning: Bool) {
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(warning ? .notification : .success)
+        #else
+        UINotificationFeedbackGenerator().notificationOccurred(warning ? .warning : .success)
+        #endif
+    }
+}
+
+extension RideRecorder: CLLocationManagerDelegate {
+    // Core Location calls back on the thread that created the manager, which is the main one.
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let fixes = locations.map {
+            LocationFix(time: $0.timestamp,
+                        coordinate: Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude),
+                        speed: $0.speed, course: $0.course, horizontalAccuracy: $0.horizontalAccuracy)
+        }
+        MainActor.assumeIsolated { fixes.forEach { engine?.ingest($0) } }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        let valid = newHeading.headingAccuracy >= 0
+        MainActor.assumeIsolated { compassHeading = valid ? heading : nil }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        MainActor.assumeIsolated {
+            authorization = status
+            if status == .denied, isActive { errorMessage = "Location access is off, so this ride has no speed or route." }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // Temporary loss of signal is normal on the water; the snapshot already reports missing GPS.
+    }
+}

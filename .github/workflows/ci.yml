@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path GoSkiKit
+
+  app:
+    name: Build ${{ matrix.scheme }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The iPhone app embeds the watch app, so this builds both.
+          - scheme: GoSki
+            platform: iOS Simulator
+          - scheme: GoSkiWatch
+            platform: watchOS Simulator
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project GoSki.xcodeproj -scheme ${{ matrix.scheme }} \
+            -destination 'generic/platform=${{ matrix.platform }}' CODE_SIGNING_ALLOWED=NO > build.log 2>&1
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E "error:|fatal" build.log | sed "s#$PWD/##" | sort -u | head -9 | sed 's/^/::error::/'
+          tail -40 build.log
