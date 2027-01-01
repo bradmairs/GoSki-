@@ -32,7 +32,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     }
 
     func handleActiveWorkoutRecovery() {
-        Task { @MainActor in await AppModel.shared.health.closeInterruptedSession() }
+        Task { @MainActor in await AppModel.shared.workoutOutlivedApp() }
     }
 }
 
@@ -71,6 +71,7 @@ struct RootView: View {
                 HomeView()
             }
         }
+        .modifier(ResumePrompt())
         .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}
         } message: {

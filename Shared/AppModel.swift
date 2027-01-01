@@ -18,6 +18,11 @@ final class AppModel {
     var pendingRide: Ride?
     /// When an unanswered ride saves itself, on the watch: wet fingers shouldn't have to find another button.
     private(set) var autoSaveAt: Date?
+    /// A ride cut off when the app stopped, which could be carried on.
+    private(set) var interrupted: Checkpoint?
+    /// Whether to ask the rider about it. Not asked when its workout is still running: then it just carries on.
+    private(set) var asksToResume = false
+    @ObservationIgnored private var recovery: Task<Void, Never>?
 
     var settings: RideSettings {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
@@ -83,14 +88,12 @@ final class AppModel {
                 try? store.save(ride)
             }
         }
-        let recovered = store.recoverCheckpoint()
         rides = store.summaries()
-        if let recovered {
-            recordResults(of: recovered)
-            errorMessage = "PWC Tracker closed before your last ride was saved. Everything up to then is in your logbook. If you're still riding, start a new ride."
+        if let found = store.checkpoint() {
+            if found.canResume(at: .now) { interrupted = found } else { file(found) }
         }
 
-        recorder.onCheckpoint = { [weak self] ride in self?.checkpoint(ride) }
+        recorder.onCheckpoint = { [weak self] in self?.checkpoint($0) }
         if isDemo {
             switch Self.demoScreen {
             case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
@@ -122,7 +125,8 @@ final class AppModel {
             connectSync()
             Task(priority: .utility) { await recountTurns() }
             // A position left behind by a ride that ended offline or in a crash.
-            if !settings.isSharing(at: .now) || !recorder.isActive { Task { await group.stopSharing() } }
+            if !settings.isSharing(at: .now) || interrupted == nil { Task { await group.stopSharing() } }
+            if interrupted != nil { recovery = Task { await recoverInterrupted() } }
         }
     }
 
@@ -131,15 +135,68 @@ final class AppModel {
     func startRide() async {
         // Started from the phone, say, with the last ride still waiting for an answer: keep that one.
         if pendingRide != nil { savePendingRide() }
-        guard pendingRide == nil else { return }
+        await recovery?.value
+        guard pendingRide == nil, !recorder.isActive else { return }
+        if interrupted != nil { finishInterrupted() }
         await recorder.start(settings: settings, fuelFraction: fuelFraction)
+    }
+
+    private func recoverInterrupted() async {
+        #if os(watchOS)
+        if await health.recoverSession() {
+            await resumeInterrupted(hasWorkout: true)
+            return
+        }
+        #endif
+        asksToResume = true
+    }
+
+    #if os(watchOS)
+    /// watchOS says a workout outlived the app. If no ride goes with it, there's nothing to carry on.
+    func workoutOutlivedApp() async {
+        await recovery?.value
+        if !recorder.isActive, recorder.countdown == nil, pendingRide == nil { await health.closeInterruptedSession() }
+    }
+    #endif
+
+    func resumeInterrupted(hasWorkout: Bool = false) async {
+        asksToResume = false
+        guard var checkpoint = interrupted else { return }
+        // Counted before trying, so a ride that stops the app every time isn't tried forever.
+        checkpoint.progress?.attempts += 1
+        try? store.saveCheckpoint(checkpoint)
+        let hasResumed = await recorder.resume(checkpoint, settings: settings, hasWorkout: hasWorkout)
+        if hasResumed { interrupted = nil } else { finishInterrupted() }
+    }
+
+    /// Puts an interrupted ride in the logbook as it stands.
+    func finishInterrupted() {
+        asksToResume = false
+        guard let checkpoint = interrupted else { return }
+        interrupted = nil
+        file(checkpoint)
+        setSharing(false)
+        syncRides()
+        Task { try? await health.endSession(saving: checkpoint.ride) }
+    }
+
+    private func file(_ checkpoint: Checkpoint) {
+        // Nothing to keep from the first moments of a ride.
+        guard !checkpoint.ride.track.isEmpty || checkpoint.ride.summary.activeDuration >= 60 else {
+            store.clearCheckpoint()
+            return
+        }
+        guard let ride = store.recoverCheckpoint() else { return }
+        list(ride.summary)
+        recordResults(of: ride)
+        errorMessage = "PWC Tracker closed before your last ride was saved. Everything up to then is in your logbook."
     }
 
     func endRide() {
         pendingRide = recorder.finish()
         setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
-        if let pendingRide { checkpoint(pendingRide) }
+        if let pendingRide { checkpoint(Checkpoint(finished: pendingRide)) }
         #if os(watchOS)
         if pendingRide != nil { startAutoSave() }
         #else
@@ -240,7 +297,7 @@ final class AppModel {
         if pendingRide?.id == ride.id {
             pendingRide?.summary.skiID = id
             pendingRide?.summary.craftName = settings[ski: id].name
-            if let pendingRide { checkpoint(pendingRide) }
+            if let pendingRide { checkpoint(Checkpoint(finished: pendingRide)) }
             #if os(watchOS)
             delayAutoSave(by: 15)
             #endif
@@ -268,11 +325,11 @@ final class AppModel {
                                            limit: settings.units.metresPerSecond(fromSpeed: limit)))
     }
 
-    private func checkpoint(_ ride: Ride) {
+    private func checkpoint(_ checkpoint: Checkpoint) {
         let (store, previous) = (store, checkpointWrite)
         checkpointWrite = Task.detached(priority: .utility) {
             await previous?.value
-            try? store.saveCheckpoint(ride)
+            try? store.saveCheckpoint(checkpoint)
         }
     }
 

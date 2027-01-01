@@ -46,9 +46,11 @@ struct HeldGMeter {
     /// Readings arrive 50 times a second. Checking five times a second finds the same peak for a tenth of the work.
     static let interval = 0.2
 
-    private(set) var highest = 0.0
+    private(set) var highest: Double
     private var samples: [MotionSample] = []
     private var checked = Date.distantPast
+
+    init(highest: Double = 0) { self.highest = highest }
 
     mutating func ingest(_ sample: MotionSample) {
         if let last = samples.last, !(0...Self.interval).contains(sample.time.timeIntervalSince(last.time)) { reset() }

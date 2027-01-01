@@ -40,6 +40,7 @@ struct ContentView: View {
             }
             .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
         }
+        .modifier(ResumePrompt())
         .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}
         } message: {

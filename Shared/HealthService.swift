@@ -102,8 +102,9 @@ final class HealthService: NSObject {
         }
     }
 
-    func pause() { session?.pause() }
-    func resume() { session?.resume() }
+    /// Pausing a paused workout is an error, so each only acts when there's something to change.
+    func pause() { if session?.state == .running { session?.pause() } }
+    func resume() { if session?.state == .paused { session?.resume() } }
 
     var sessionStateName: String {
         switch session?.state {
@@ -136,10 +137,22 @@ final class HealthService: NSObject {
         if let workout = try await builder.finishWorkout() { try await addRoute(ride, to: workout) }
     }
 
-    /// After a crash watchOS relaunches the app with the workout still running. Close it off; the ride itself
-    /// comes back from the checkpoint file.
+    /// After a crash watchOS relaunches the app with the workout still running. Takes it back, if there is one.
+    func recoverSession() async -> Bool {
+        guard session == nil, let found = try? await store.recoverActiveWorkoutSession() else { return false }
+        guard session == nil, found.state == .running || found.state == .paused else { return false }
+        let builder = found.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: Self.configuration)
+        builder.delegate = self
+        found.delegate = self
+        session = found
+        self.builder = builder
+        return true
+    }
+
+    /// Closes off a workout left running by a ride that won't be carried on. The ride itself comes back from its checkpoint.
     func closeInterruptedSession() async {
-        guard let session = try? await store.recoverActiveWorkoutSession() else { return }
+        guard self.session == nil, let session = try? await store.recoverActiveWorkoutSession(), self.session == nil else { return }
         let builder = session.associatedWorkoutBuilder()
         session.end()
         try? await builder.endCollection(at: .now)

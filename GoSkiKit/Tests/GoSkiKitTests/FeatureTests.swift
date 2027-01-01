@@ -319,12 +319,12 @@ final class ReliabilityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = try RideStore(directory: folder)
         let ride = DemoRide.make(start: t0, minutes: 5)
-        try store.saveCheckpoint(ride)
+        try store.saveCheckpoint(Checkpoint(finished: ride))
         XCTAssertEqual(store.recoverCheckpoint()?.id, ride.id)
         XCTAssertNil(store.recoverCheckpoint())
 
         // Saved by the rider, but the app died before clearing the checkpoint.
-        try store.saveCheckpoint(ride)
+        try store.saveCheckpoint(Checkpoint(finished: ride))
         XCTAssertNil(store.recoverCheckpoint())
         XCTAssertEqual(store.summaries().count, 1)
 

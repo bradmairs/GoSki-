@@ -260,6 +260,7 @@ public enum RideAlert: Hashable, Sendable {
     case slowZone(name: String)
     case lap(number: Int, duration: TimeInterval, isBest: Bool)
     case towRun(number: Int, duration: TimeInterval)
+    case resumed
 
     public var message: String {
         switch self {
@@ -274,12 +275,13 @@ public enum RideAlert: Hashable, Sendable {
         case .slowZone(let name): "Slow down: \(name)"
         case .lap(let number, let duration, let isBest): "\(isBest ? "Best lap!" : "Lap \(number)") \(Format.lap(duration))"
         case .towRun(let number, let duration): "Run \(number): \(Format.duration(duration))"
+        case .resumed: "Carrying on with your ride"
         }
     }
 
     public var isWarning: Bool {
         switch self {
-        case .jump, .lap, .towRun: false
+        case .jump, .lap, .towRun, .resumed: false
         default: true
         }
     }

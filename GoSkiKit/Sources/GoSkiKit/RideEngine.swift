@@ -39,7 +39,7 @@ public final class RideEngine {
     private var heartRateWeighted = 0.0
     private var heartRateSeconds = 0.0
 
-    private let startingFuel: Double
+    private var startingFuel: Double
     private var alerts: [RideAlert] = []
     private var raised: Set<RideAlert> = []
 
@@ -56,6 +56,50 @@ public final class RideEngine {
         segmentStart = start
         live.fuelRemaining = startingFuel
         live.fuelFraction = fuelFraction
+    }
+
+    /// Carries on a ride that was cut off when the app stopped. Short gaps are bridged: the clock kept running and the
+    /// next position shows how far the ski went. After a longer one the ride goes on as after a pause.
+    public convenience init?(resuming checkpoint: Checkpoint, settings: RideSettings, at now: Date) {
+        guard let progress = checkpoint.progress else { return nil }
+        let (saved, track) = (checkpoint.ride.summary, checkpoint.ride.track)
+        var settings = settings
+        settings.mode = saved.mode ?? .free
+        if let id = saved.skiID, settings.skis.contains(where: { $0.id == id }) { settings.skiID = id }
+        self.init(settings: settings, source: saved.source, start: saved.start)
+        summary = saved
+        self.track = track
+        lapTimer = LapTimer(course: settings.mode == .laps ? saved.course ?? settings.course : nil, laps: saved.laps ?? [])
+        startingFuel = progress.startingFuel
+        heartRateWeighted = progress.heartRateWeighted
+        heartRateSeconds = progress.heartRateSeconds
+        roughnessSum = progress.roughnessSum
+        roughnessCount = progress.roughnessCount
+        accumulated = saved.activeDuration
+        segment = track.last?.segment ?? 0
+        live.launchPoint = track.first?.coordinate
+        live.position = track.last?.coordinate
+        live.overboard = progress.overboard
+        heldG = HeldGMeter(highest: saved.heldG ?? 0)
+        // Already said before the interruption.
+        let used = startingFuel > 0 ? saved.fuelUsed / startingFuel : 0
+        if used >= 1.0 / 3 { raised.insert(.fuelTurnBack) }
+        if used >= 2.0 / 3 { raised.insert(.fuelReserve) }
+        if let place = live.position, let sunset = Sun.nextSunset(after: saved.end, at: place) {
+            live.sunset = sunset
+            if sunset.timeIntervalSince(saved.end) < 30 * 60 { raised.insert(.sunsetSoon) }
+        }
+
+        segmentStart = nil
+        if !progress.isPaused {
+            if now.timeIntervalSince(saved.end) <= Checkpoint.bridgedGap {
+                segmentStart = saved.end
+                previous = track.last
+            } else {
+                resume(at: now)
+            }
+        }
+        alerts.append(.resumed)
     }
 
     public var isPaused: Bool { segmentStart == nil }
@@ -306,6 +350,12 @@ public final class RideEngine {
         // Ten seconds of motion at 50 Hz is the least worth judging the water on.
         if roughnessCount >= 500 { s.waterFeel = WaterFeel(roughness: (roughnessSum / Double(roughnessCount)).squareRoot()) }
         return Ride(summary: s, track: track)
+    }
+
+    public func checkpoint(at time: Date) -> Checkpoint {
+        Checkpoint(ride: ride(endingAt: time), progress: Checkpoint.Progress(
+            startingFuel: startingFuel, heartRateWeighted: heartRateWeighted, heartRateSeconds: heartRateSeconds,
+            roughnessSum: roughnessSum, roughnessCount: roughnessCount, overboard: live.overboard, isPaused: isPaused))
     }
 
     // MARK: Helpers

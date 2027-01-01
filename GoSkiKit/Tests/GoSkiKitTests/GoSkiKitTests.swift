@@ -316,7 +316,7 @@ final class StorageTests: XCTestCase {
         let store = try RideStore(directory: directory)
         XCTAssertNil(store.recoverCheckpoint())
         let ride = DemoRide.make(start: t0, minutes: 4)
-        try store.saveCheckpoint(ride)
+        try store.saveCheckpoint(Checkpoint(finished: ride))
         XCTAssertTrue(store.summaries().isEmpty)
         XCTAssertEqual(store.recoverCheckpoint()?.id, ride.id)
         XCTAssertEqual(store.summaries().count, 1)

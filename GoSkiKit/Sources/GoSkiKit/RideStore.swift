@@ -66,23 +66,30 @@ public struct RideStore: Sendable {
 
     // MARK: Crash recovery
 
-    public func saveCheckpoint(_ ride: Ride) throws {
-        try Self.encoder().encode(ride).write(to: checkpointURL, options: .atomic)
+    public func saveCheckpoint(_ checkpoint: Checkpoint) throws {
+        try Self.encoder().encode(checkpoint).write(to: checkpointURL, options: .atomic)
     }
 
     public func clearCheckpoint() { try? FileManager.default.removeItem(at: checkpointURL) }
 
-    /// Files an interrupted ride into the logbook and returns it. Nil if there's none, or it was already filed
-    /// and the app only died before tidying up: counting it again would double its engine hours.
-    @discardableResult
-    public func recoverCheckpoint() -> Ride? {
-        guard let data = try? Data(contentsOf: checkpointURL),
-              let ride = try? Self.decoder().decode(Ride.self, from: data) else { return nil }
-        guard !FileManager.default.fileExists(atPath: rideURL(ride.id).path) else {
+    /// A ride that was cut off. Nil if there's none, or it was already filed and the app only died before tidying up:
+    /// counting it again would double its engine hours.
+    public func checkpoint() -> Checkpoint? {
+        guard let data = try? Data(contentsOf: checkpointURL) else { return nil }
+        // Versions before 6 wrote the ride alone.
+        guard let found = (try? Self.decoder().decode(Checkpoint.self, from: data))
+            ?? (try? Self.decoder().decode(Ride.self, from: data)).map(Checkpoint.init(finished:)) else { return nil }
+        guard !FileManager.default.fileExists(atPath: rideURL(found.ride.id).path) else {
             clearCheckpoint()
             return nil
         }
-        guard (try? save(ride)) != nil else { return nil }
+        return found
+    }
+
+    /// Files an interrupted ride into the logbook and returns it.
+    @discardableResult
+    public func recoverCheckpoint() -> Ride? {
+        guard let ride = checkpoint()?.ride, (try? save(ride)) != nil else { return nil }
         clearCheckpoint()
         return ride
     }

@@ -24,7 +24,7 @@ final class RideRecorder: NSObject {
     var errorMessage: String?
 
     @ObservationIgnored var onSnapshot: (LiveSnapshot) -> Void = { _ in }
-    @ObservationIgnored var onCheckpoint: (Ride) -> Void = { _ in }
+    @ObservationIgnored var onCheckpoint: (Checkpoint) -> Void = { _ in }
 
     @ObservationIgnored private let location = CLLocationManager()
     @ObservationIgnored private let motion = CMMotionManager()
@@ -112,18 +112,50 @@ final class RideRecorder: NSObject {
         }
         #else
         let begin = Date.now
-        UIApplication.shared.isIdleTimerDisabled = true
         #endif
 
-        let engine = RideEngine(settings: settings, source: source, start: begin, fuelFraction: fuelFraction)
+        record(with: RideEngine(settings: settings, source: source, start: begin, fuelFraction: fuelFraction))
+        #if os(watchOS)
+        WKInterfaceDevice.current().play(.start)
+        #endif
+    }
+
+    /// Picks up a ride that was cut off when the app stopped. `hasWorkout` is true when its workout came back with it.
+    func resume(_ checkpoint: Checkpoint, settings: RideSettings, hasWorkout: Bool) async -> Bool {
+        guard phase == .idle, !isStarting else { return false }
+        isStarting = true
+        defer { isStarting = false }
+        #if os(watchOS)
+        if !hasWorkout {
+            do {
+                try await health.startSession(at: .now)
+            } catch {
+                errorMessage = "Couldn't start the workout: \(error.localizedDescription)"
+                return false
+            }
+        }
+        #endif
+        guard let engine = RideEngine(resuming: checkpoint, settings: settings, at: .now) else { return false }
+        record(with: engine, attempts: checkpoint.progress?.attempts ?? 0)
+        // The workout may have been paused or resumed since the ride was last written down.
+        if engine.isPaused { health.pause() } else { health.resume() }
+        return true
+    }
+
+    private func record(with engine: RideEngine, attempts: Int = 0) {
         self.engine = engine
-        phase = .recording
+        phase = engine.isPaused ? .paused : .recording
+        // From the first second, so that a crash can't take the ride with it.
+        var checkpoint = engine.checkpoint(at: .now)
+        checkpoint.progress?.attempts = attempts
+        onCheckpoint(checkpoint)
         snapshot = engine.snapshot(at: .now)
 
         location.allowsBackgroundLocationUpdates = true
         #if os(iOS)
         location.pausesLocationUpdatesAutomatically = false
         location.showsBackgroundLocationIndicator = true
+        UIApplication.shared.isIdleTimerDisabled = true
         #endif
         location.startUpdatingLocation()
         usesCompass = false
@@ -132,11 +164,10 @@ final class RideRecorder: NSObject {
         startTicker()
 
         #if os(watchOS)
-        WKInterfaceDevice.current().play(.start)
         showsFinish = false
         waterLockProblem = nil
         waterLock.cancel()
-        if settings.autoWaterLock { waterLock.request(at: .now) }
+        if engine.settings.autoWaterLock { waterLock.request(at: .now) }
         #endif
     }
 
@@ -245,7 +276,7 @@ final class RideRecorder: NSObject {
     /// Without a workout watchOS may suspend the app at any moment, so bank the ride and tell the rider.
     private func sessionLost() {
         guard let engine, phase != .idle else { return }
-        onCheckpoint(engine.ride(endingAt: .now))
+        onCheckpoint(engine.checkpoint(at: .now))
         errorMessage = "The workout was ended by another app or the system, so recording may stop. End this ride and start a new one."
         playHaptic(warning: true)
     }
@@ -335,7 +366,7 @@ final class RideRecorder: NSObject {
                 self.tick()
                 seconds += 1
                 // Long rides take longer to write, so write them half as often.
-                if seconds % (seconds > 3600 ? 120 : 60) == 0, let ride = self.engine?.ride(endingAt: .now) { self.onCheckpoint(ride) }
+                if seconds % (seconds > 3600 ? 120 : 60) == 0, let checkpoint = self.engine?.checkpoint(at: .now) { self.onCheckpoint(checkpoint) }
             }
         }
     }

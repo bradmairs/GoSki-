@@ -54,7 +54,10 @@ struct LapTimer {
     private var topSpeed = 0.0
     private var trace: [(distance: Double, time: Double)] = []
 
-    init(course: Course?) { self.course = course }
+    init(course: Course?, laps: [Lap] = []) {
+        self.course = course
+        self.laps = laps
+    }
 
     /// Puts the line here and starts the first lap.
     mutating func setLine(at place: Coordinate, heading: Double, time: Date, name: String) {
