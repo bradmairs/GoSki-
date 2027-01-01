@@ -77,6 +77,7 @@ struct RideRow: View {
             Text(ride.start, format: .dateTime.weekday().day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 9) { figures(units) }.lineLimit(1)
+                HStack(spacing: 7) { figures(units) }.lineLimit(1).font(.caption)
                 VStack(alignment: .leading, spacing: 4) { figures(units) }
             }
             .font(.subheadline)
