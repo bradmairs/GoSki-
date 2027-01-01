@@ -176,7 +176,7 @@ struct LiveView: View {
                     if let bpm = live.heartRate { Tile(title: "Heart rate", value: "\(Int(bpm)) bpm", color: Style.zones[live.zone ?? 0]) }
                     Tile(title: "Jumps", value: "\(live.jumpCount)")
                     Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")
-                    Tile(title: "Max G", value: String(format: "%.1f", live.maxG))
+                    Tile(title: "Max G", value: live.maxG > 0 ? String(format: "%.1f", live.maxG) : "–")
                     Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
                     if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
                 }
