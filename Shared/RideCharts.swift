@@ -17,6 +17,13 @@ struct RideCharts: View {
 
     private var length: Double { max(1, points.last.map { $0.time.timeIntervalSince(start) } ?? 1) }
 
+    /// Whole-minute marks, about four across.
+    private var timeMarks: [Double] {
+        let steps: [Double] = [30, 60, 120, 300, 600, 900, 1800, 3600, 7200]
+        let step = steps.first { length / $0 <= 4.5 } ?? 14400
+        return Array(stride(from: 0, through: length, by: step))
+    }
+
     var body: some View {
         let hasHeartRate = points.contains { $0.heartRate != nil }
         VStack(alignment: .leading, spacing: 6) {
@@ -80,9 +87,10 @@ struct RideCharts: View {
         .chartXScale(domain: 0...length)
         .chartYScale(domain: bottom...top)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { mark in
+            AxisMarks(values: timeMarks) { mark in
                 AxisGridLine()
-                if showsTime, let seconds = mark.as(Double.self) {
+                // A label at the very edge would be cut off.
+                if showsTime, let seconds = mark.as(Double.self), seconds < length * 0.9 {
                     AxisValueLabel { Text(Format.duration(seconds)) }
                 }
             }
