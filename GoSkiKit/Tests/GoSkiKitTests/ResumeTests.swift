@@ -70,6 +70,19 @@ final class ResumeTests: XCTestCase {
         XCTAssertEqual(second.ride(endingAt: t0.addingTimeInterval(409)).summary.activeDuration, 69, accuracy: 0.1)
     }
 
+    func testCrashJustAfterAPauseDoesntCountThePause() throws {
+        let first = RideEngine(settings: RideSettings(), source: .watch, start: t0)
+        ride(first, 0..<60)
+        first.pause(at: t0.addingTimeInterval(60))
+        first.resume(at: t0.addingTimeInterval(1000))
+        let saved = try reloaded(first.checkpoint(at: t0.addingTimeInterval(1000)))
+        let second = try XCTUnwrap(RideEngine(resuming: saved, settings: RideSettings(), at: t0.addingTimeInterval(1010)))
+        ride(second, 1010..<1030)
+        let result = second.ride(endingAt: t0.addingTimeInterval(1029)).summary
+        XCTAssertEqual(result.movingDuration, 78, accuracy: 3)
+        XCTAssertEqual(result.distance, 780, accuracy: 30)
+    }
+
     func testKeepsSkiModeAndCourse() throws {
         var settings = RideSettings()
         let second = settings.addSki(at: t0)

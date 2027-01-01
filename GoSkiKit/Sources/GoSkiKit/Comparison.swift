@@ -85,8 +85,10 @@ public struct RideComparison: Sendable {
             if let previous = last, previous.point.segment == point.segment, point.time.timeIntervalSince(previous.point.time) <= 5 {
                 let step = previous.point.place.distance(to: point.place)
                 sharedDistance += step
-                time += point.time.timeIntervalSince(previous.point.time)
-                otherTime += step / ((speed + theirs[previous.match].speed) / 2)
+                let took = point.time.timeIntervalSince(previous.point.time)
+                time += took
+                // From the speeds alone: positions wander, which would make one ride look slower than it was.
+                otherTime += took * (point.speed + previous.point.speed) / (speed + theirs[previous.match].speed)
             } else {
                 // A lone reading, as when two routes cross, isn't a stretch.
                 if samples.last?.stretch == stretch, samples.dropLast().last?.stretch != stretch { _ = samples.popLast() }

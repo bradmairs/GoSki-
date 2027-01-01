@@ -10,6 +10,7 @@ public struct Checkpoint: Codable, Sendable {
         var roughnessSum: Double
         var roughnessCount: Int
         var overboard: Waypoint?
+        var segment: Int
         public internal(set) var isPaused: Bool
         var isAutoPaused: Bool
         public var hasFallen: Bool { overboard?.kind == .possibleFall }

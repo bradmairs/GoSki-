@@ -81,7 +81,7 @@ public final class RideEngine {
         roughnessSum = progress.roughnessSum
         roughnessCount = progress.roughnessCount
         accumulated = saved.activeDuration
-        segment = track.last?.segment ?? 0
+        segment = progress.segment
         live.launchPoint = track.first?.coordinate
         live.position = track.last?.coordinate
         live.overboard = progress.overboard
@@ -100,7 +100,8 @@ public final class RideEngine {
         if !progress.isPaused {
             if now.timeIntervalSince(saved.end) <= Checkpoint.bridgedGap {
                 segmentStart = saved.end
-                previous = track.last
+                // Cut off right after a pause, the last point is from before it: what lies between wasn't ridden.
+                if track.last?.segment == segment { previous = track.last }
             } else {
                 resume(at: now)
             }
@@ -217,7 +218,10 @@ public final class RideEngine {
         if settings.autoPause, settings.mode != .laps, autoPauser.shouldPause(time: fix.time, speed: speed) {
             pause(at: fix.time)
             isAutoPaused = true
-            heldFixes = [fix]
+            // Already recorded at this moment, so a hair later.
+            var rest = fix
+            rest.time.addTimeInterval(0.01)
+            heldFixes = [rest]
             autoPauser.reset()
         }
     }
@@ -380,7 +384,7 @@ public final class RideEngine {
     public func checkpoint(at time: Date) -> Checkpoint {
         Checkpoint(ride: ride(endingAt: time), progress: Checkpoint.Progress(
             startingFuel: startingFuel, heartRateWeighted: heartRateWeighted, heartRateSeconds: heartRateSeconds,
-            roughnessSum: roughnessSum, roughnessCount: roughnessCount, overboard: live.overboard, isPaused: isPaused, isAutoPaused: isAutoPaused))
+            roughnessSum: roughnessSum, roughnessCount: roughnessCount, overboard: live.overboard, segment: segment, isPaused: isPaused, isAutoPaused: isAutoPaused))
     }
 
     // MARK: Helpers
