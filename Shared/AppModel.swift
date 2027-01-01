@@ -64,7 +64,7 @@ final class AppModel {
     static let demoScreen = ProcessInfo.processInfo.arguments.contains("-demo") ? UserDefaults.standard.string(forKey: "screen") : nil
 
     /// Whether this app was here before this launch, rather than just installed.
-    @ObservationIgnored let hasBeenUsed: Bool
+    @ObservationIgnored private(set) var hasBeenUsed = false
 
     /// Riding, or with something to ask the rider about a ride.
     var isBusy: Bool {
