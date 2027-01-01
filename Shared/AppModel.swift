@@ -22,7 +22,7 @@ final class AppModel {
 
     /// Fuel in each ski's tank, 0...1, by ski ID. Full if not listed.
     private var fuel: [String: Double] {
-        didSet { UserDefaults.standard.set(fuel, forKey: "fuelBySki") }
+        didSet { if !Self.isDemo { UserDefaults.standard.set(fuel, forKey: "fuelBySki") } }
     }
 
     /// Fuel in the chosen ski before the next ride.
@@ -53,7 +53,7 @@ final class AppModel {
         self.health = health
         recorder = RideRecorder(health: health)
 
-        let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
+        let isDemo = Self.isDemo
         let base = isDemo ? FileManager.default.temporaryDirectory.appending(path: "demo-\(UUID())") : URL.documentsDirectory
         do {
             store = try RideStore(directory: base.appending(path: "Rides"))
@@ -306,6 +306,7 @@ final class AppModel {
         }
     }
 
+    private static let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
     private static let deletedKey = "deletedRideIDs"
 
     private func hasRide(_ id: String) -> Bool {
@@ -328,7 +329,7 @@ final class AppModel {
 
     /// Gets watch rides onto the phone. Called whenever either app opens or the two come into range.
     func syncRides() {
-        guard !ProcessInfo.processInfo.arguments.contains("-demo") else { return }
+        guard !Self.isDemo else { return }
         #if os(watchOS)
         if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
         #else
@@ -390,6 +391,7 @@ final class AppModel {
             isStampingSettings = false
             sync.send(settings: settings)
         }
-        if let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
+        // The made-up skis and zones must not replace real ones.
+        if !Self.isDemo, let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
     }
 }
