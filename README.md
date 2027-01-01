@@ -28,6 +28,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Rides named after the part of day and the place ("Morning ride, Glenelg"). A name you type stays. Apple looks up the place from where the ride started
 - Every ride on one map: tap a route to see which rides went there (iPhone)
 - Logbook and personal records, for all your jet skis or just one
+- What's New, with pictures, after each update, and under Garage at any time (iPhone). Add each build's changes to `WhatsNew.swift`
 - Season totals: hours, distance and top speed by month
 - Compare two rides: where you were faster on the water they share (iPhone)
 - Share a ride card (route shape only, without the map or the place) or a GPX file

@@ -42,10 +42,14 @@ struct WhatsNewView: View {
                     Text(item.text).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            if let image = item.image {
-                Image(image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
+            switch item.picture {
+            case .weather:
+                ConditionsCard(loader: .sample, isSample: true).allowsHitTesting(false).accessibilityHidden(true)
+            case .image(let name):
+                Image(name).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 320)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .accessibilityHidden(true)
+            case nil: EmptyView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,7 +72,7 @@ struct WhatsNewPrompt: ViewModifier {
             }
             .task(id: phase) {
                 guard phase == .active else { return }
-                if AppModel.demoScreen == "whatsnew" { releases = Release.unseen(since: 5, hasUsedApp: true) }
+                if AppModel.demoScreen == "whatsnew" { releases = Release.unseen(since: nil, hasUsedApp: true) }
                 guard !AppModel.isDemo else { return }
                 let seen = UserDefaults.standard.object(forKey: Self.key) as? Int
                 let unseen = Release.unseen(since: seen, hasUsedApp: model.hasBeenUsed)

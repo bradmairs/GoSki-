@@ -71,6 +71,13 @@ final class ConditionsLoader {
     }
 
     #if os(iOS)
+    /// Made-up weather, for a picture of the card.
+    static let sample = {
+        let loader = ConditionsLoader()
+        loader.showDemo()
+        return loader
+    }()
+
     func showDemo() {
         var conditions = Conditions(windSpeed: 3.2)
         conditions.windGusts = 5.4

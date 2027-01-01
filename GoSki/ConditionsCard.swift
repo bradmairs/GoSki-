@@ -2,10 +2,13 @@ import GoSkiKit
 import SwiftUI
 
 /// Wind and weather on the Ride page, with the wind for the next hours.
+@MainActor
 struct ConditionsCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
-    @State private var loader = ConditionsLoader.shared
+    var loader = ConditionsLoader.shared
+    /// Only a picture, for What's New.
+    var isSample = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -33,6 +36,7 @@ struct ConditionsCard: View {
         .padding()
         .glassCard()
         .task(id: phase) {
+            guard !isSample else { return }
             if AppModel.demoScreen != nil { loader.showDemo() }
             while phase == .active, !Task.isCancelled {
                 loader.refresh(using: model.recorder)

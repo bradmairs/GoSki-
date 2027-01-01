@@ -4,6 +4,9 @@ on:
   push:
     paths: [.github/workflows/screenshots.yml]
   workflow_dispatch:
+    inputs:
+      only:
+        description: Just these screens of the iPhone app, to save time
 
 permissions:
   contents: read
@@ -16,7 +19,7 @@ jobs:
   shoot:
     name: Screenshots ${{ matrix.out }}
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +31,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone 16 Pro
             bundle: com.bradmairs.pwctracker
-            screens: ride weather live finish logbook detail map charts records garage ski laps tow lapresults jumps allrides zones slowzone service group replay filter season compare emergency rescue
+            screens: ride weather whatsnew whatsnewall live finish logbook detail map charts records garage ski laps tow lapresults jumps allrides zones slowzone service group replay filter season compare emergency rescue
           - out: GoSkiWatch
             scheme: GoSkiWatch
             app: GoSkiWatch
@@ -45,7 +48,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone SE (3rd generation)
             bundle: com.bradmairs.pwctracker
-            screens: ride weather live finish graphs garage compare season rescue logbook detail jumps allrides
+            screens: ride weather whatsnew live finish graphs garage compare season rescue logbook detail jumps allrides
             sizes: large extra-extra-extra-large accessibility-large
     steps:
       - uses: actions/checkout@v5
@@ -59,6 +62,8 @@ jobs:
       - name: Build
         run: xcodebuild build -quiet -project GoSki.xcodeproj -scheme ${{ matrix.scheme }} -destination 'generic/platform=${{ matrix.platform }}' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Take screenshots
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           mkdir shots
           xcrun simctl bootstatus "$UDID" -b
@@ -71,7 +76,7 @@ jobs:
           sleep 30
           for size in ${{ matrix.sizes || 'default' }}; do
           [ $size = default ] || xcrun simctl ui "$UDID" content_size $size
-          for screen in ${{ matrix.screens }}; do
+          for screen in ${ONLY:-${{ matrix.screens }}}; do
             xcrun simctl terminate "$UDID" ${{ matrix.bundle }} || true
             xcrun simctl launch "$UDID" ${{ matrix.bundle }} -demo -screen $screen
             # The replay is a video that has to be made first.

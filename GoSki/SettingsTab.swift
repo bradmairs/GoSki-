@@ -59,6 +59,12 @@ struct SettingsTab: View {
                     Section("Apple Watch") {
                         Toggle("Water Lock when a ride starts", isOn: $model.settings.autoWaterLock)
                     }
+
+                    Section {
+                        NavigationLink {
+                            WhatsNewView(releases: Release.all).navigationTitle("What's new").navigationBarTitleDisplayMode(.inline)
+                        } label: { Label("What's new", systemImage: "sparkles") }
+                    }
                 }
                 .listRowBackground(Color.white.opacity(0.06))
             }
