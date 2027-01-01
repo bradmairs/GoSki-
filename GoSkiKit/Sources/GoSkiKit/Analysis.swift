@@ -67,6 +67,30 @@ public enum Analysis {
         return best
     }
 
+    /// Direction of travel, worked out from the positions when the GPS didn't give one.
+    static func course(_ measured: Double?, from previous: TrackPoint?, to place: Coordinate, speed: Double) -> Double? {
+        if let measured { return measured }
+        guard let previous, speed >= TurnDetector.minSpeed, previous.coordinate.distance(to: place) >= 3 else { return nil }
+        return previous.coordinate.bearing(to: place)
+    }
+
+    /// Every turn in a saved ride.
+    public static func turns(_ track: [TrackPoint]) -> [Turn] {
+        var (detector, turns) = (TurnDetector(), [Turn]())
+        var previous: TrackPoint?
+        for point in track {
+            if let last = previous, last.segment != point.segment {
+                if let turn = detector.finish() { turns.append(turn) }
+                previous = nil
+            }
+            let course = course(point.course, from: previous, to: point.coordinate, speed: point.speed)
+            if let turn = detector.ingest(time: point.time, course: course, speed: point.speed) { turns.append(turn) }
+            previous = point
+        }
+        if let turn = detector.finish() { turns.append(turn) }
+        return turns
+    }
+
     /// Stretches held at or above `threshold` for at least `minDuration`, fastest first.
     public static func speedRuns(_ track: [TrackPoint], threshold: Double, minDuration: TimeInterval = 5) -> [SpeedRun] {
         var runs: [SpeedRun] = []

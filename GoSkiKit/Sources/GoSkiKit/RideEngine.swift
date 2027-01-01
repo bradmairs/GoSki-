@@ -50,6 +50,7 @@ public final class RideEngine {
         startingFuel = settings.craft.tankCapacity * min(1, max(0, fuelFraction))
         summary = RideSummary(title: Self.defaultTitle(for: start), craftName: settings.craft.name, source: source, start: start, end: start)
         summary.mode = settings.mode
+        summary.turnRule = RideSummary.currentTurnRule
         summary.skiID = settings.ski.id
         live.mode = settings.mode
         segmentStart = start
@@ -92,12 +93,17 @@ public final class RideEngine {
 
         var speed = fix.speed
         let isSpike = previous.map { dt < 5 && speed - $0.speed > Self.maxPlausibleAcceleration * dt } ?? false
-        if speed < 0 || speed > Self.maxPlausibleSpeed || isSpike {
+        let isMeasured = speed >= 0 && speed <= Self.maxPlausibleSpeed && !isSpike
+        if !isMeasured {
             speed = dt > 0 ? step / dt : 0
+        } else if let previous, dt <= 3 {
+            // With poor reception the position wanders far more than the speed does. Don't count the wandering.
+            step = min(step, (speed + previous.speed) / 2 * dt * 1.1 + 0.5)
         }
 
-        let course = fix.course >= 0 ? fix.course : nil
-        let point = TrackPoint(time: fix.time, coordinate: fix.coordinate, speed: speed, course: course,
+        let course = Analysis.course(fix.course >= 0 ? fix.course : nil, from: previous, to: fix.coordinate, speed: speed)
+        // Rounded well below what GPS can tell, which makes ride files about a fifth smaller.
+        let point = TrackPoint(time: fix.time, coordinate: fix.coordinate.rounded, speed: speed.rounded(places: 2), course: course?.rounded(places: 1),
                                heartRate: currentHeartRate(at: fix.time), segment: segment)
         track.append(point)
         previous = point
@@ -108,15 +114,16 @@ public final class RideEngine {
         // A time gap still burned fuel, but don't extrapolate one fast reading over minutes.
         summary.fuelUsed = min(startingFuel, summary.fuelUsed + settings.craft.burnPerHour(at: speed) * min(dt, 60) / 3600)
 
-        // Median of three so one bad reading can't set a top speed.
-        recentSpeeds = recentSpeeds.suffix(2) + [speed]
+        // Median of three so one bad reading can't set a top speed. Nor can a position still settling after a start:
+        // only speeds the GPS measured count.
+        if isMeasured { recentSpeeds = recentSpeeds.suffix(2) + [speed] }
         if recentSpeeds.count == 3 { summary.topSpeed = max(summary.topSpeed, recentSpeeds.sorted()[1]) }
 
         if live.launchPoint == nil { live.launchPoint = fix.coordinate }
         let fromLaunch = live.launchPoint!.distance(to: fix.coordinate)
         summary.furthestFromLaunch = max(summary.furthestFromLaunch, fromLaunch)
 
-        if let turn = turnDetector.ingest(time: fix.time, course: course, speed: speed) { summary.turns.append(turn) }
+        if let turn = turnDetector.ingest(time: point.time, course: point.course, speed: point.speed) { summary.turns.append(turn) }
         summary.launches += launchTimer.ingest(time: fix.time, speed: speed)
         if fallDetector.ingest(time: fix.time, speed: speed) {
             addWaypoint(.possibleFall, at: fix.coordinate, time: fix.time)
@@ -287,7 +294,8 @@ public final class RideEngine {
         }
         var tow = towDetector
         if let run = tow.finish() { s.towRuns = (s.towRuns ?? []) + [run] }
-        s.bestTenSeconds = Analysis.bestAverageSpeed(track, over: 10)
+        // Measured by position, so poor reception could put it above the top speed.
+        s.bestTenSeconds = min(s.topSpeed, Analysis.bestAverageSpeed(track, over: 10))
         if heartRateSeconds > 0 { s.averageHeartRate = heartRateWeighted / heartRateSeconds }
         // Ten seconds of motion at 50 Hz is the least worth judging the water on.
         if roughnessCount >= 500 { s.waterFeel = WaterFeel(roughness: (roughnessSum / Double(roughnessCount)).squareRoot()) }

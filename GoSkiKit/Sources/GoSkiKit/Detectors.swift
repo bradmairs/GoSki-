@@ -67,44 +67,81 @@ struct HeldGMeter {
     }
 }
 
-/// Groups a sustained one-way heading change into a single turn.
+/// Finds turns: the heading swinging one way, tight or wide, until it steadies or comes back.
+/// Judged over a few seconds, so one wobble from a wave or the GPS neither ends a turn nor makes one.
 struct TurnDetector {
-    static let minRate = 10.0      // degrees per second
+    static let startWindow = 2.0
+    static let endWindow = 4.0
+    /// Degrees per second. 5 is a 190 m radius at 60 km/h. Once turning, a slower swing still counts.
+    static let startRate = 5.0
+    static let keepRate = 3.0
+    /// Swinging back this far, in degrees, ends a turn at once.
+    static let maxReturn = 25.0
+    static let wildAngle = 40.0
     static let minAngle = 60.0
     static let minSpeed = 3.5
     static let maxGap = 3.0
 
-    private var last: (time: Date, course: Double)?
-    private var current: Turn?
+    /// `heading` keeps counting past 360.
+    private typealias Sample = (time: Date, heading: Double, speed: Double)
+    private var raw: [Sample] = []
+    private var smooth: [Sample] = []
+    private var current: (start: Sample, furthest: Sample, direction: Double, peakLateralG: Double)?
 
     mutating func ingest(time: Date, course: Double?, speed: Double) -> Turn? {
-        guard let course, speed >= Self.minSpeed else {
-            last = nil
-            return finish()
-        }
-        defer { last = (time, course) }
-        guard let last else { return nil }
-        let dt = time.timeIntervalSince(last.time)
-        guard dt > 0, dt <= Self.maxGap else { return finish() }
-
-        let change = Angle.difference(from: last.course, to: course)
-        let rate = change / dt
-        guard abs(rate) >= Self.minRate else { return finish() }
-
         var done: Turn?
-        if let current, (current.angle > 0) != (change > 0) { done = finish() }
-        let lateralG = speed * abs(rate).radians / 9.80665
-        var turn = current ?? Turn(time: last.time, angle: 0, peakLateralG: 0, entrySpeed: speed)
-        turn.angle += change
-        turn.peakLateralG = max(turn.peakLateralG, lateralG)
-        current = turn
+        if let last = raw.last, time.timeIntervalSince(last.time) > Self.maxGap { done = finish() }
+        // Hairpins are slow in the middle: a moment too slow to judge isn't the end of the turn.
+        guard let course, speed >= Self.minSpeed else { return done }
+
+        let heading = raw.last.map { $0.heading + Angle.difference(from: Angle.normalized($0.heading), to: course) } ?? course
+        raw = raw.suffix(2) + [(time, heading, speed)]
+        guard raw.count == 3 else {
+            if smooth.isEmpty { smooth = raw }
+            return done
+        }
+        // A single wild reading, far from those either side, is replaced by the middle of the three.
+        let middle = raw.map(\.heading).sorted()[1]
+        let now: Sample = (raw[1].time, abs(raw[1].heading - middle) > Self.wildAngle ? middle : raw[1].heading, raw[1].speed)
+        smooth.append(now)
+        smooth.removeAll { now.time.timeIntervalSince($0.time) > Self.endWindow + 0.1 }
+        func rate(over seconds: TimeInterval) -> (base: Sample, rate: Double)? {
+            guard let base = smooth.first(where: { now.time.timeIntervalSince($0.time) <= seconds + 0.1 }), now.time > base.time else { return nil }
+            return (base, (now.heading - base.heading) / now.time.timeIntervalSince(base.time))
+        }
+        guard let recent = rate(over: Self.startWindow), let longer = rate(over: Self.endWindow) else { return done }
+        let lateralG = now.speed * abs(recent.rate).radians / 9.80665
+
+        var start = recent.base
+        if var turn = current {
+            if (now.heading - turn.furthest.heading) * turn.direction > 0 { turn.furthest = now }
+            if recent.rate * turn.direction > 0 { turn.peakLateralG = max(turn.peakLateralG, lateralG) }
+            current = turn
+            let isReturning = (turn.furthest.heading - now.heading) * turn.direction >= Self.maxReturn
+            guard isReturning || longer.rate * turn.direction < Self.keepRate else { return done }
+            done = close() ?? done
+            // Straight into a turn the other way: that one starts where this one peaked.
+            if isReturning { start = turn.furthest }
+        }
+        if abs(recent.rate) >= Self.startRate { current = (start, now, recent.rate > 0 ? 1 : -1, lateralG) }
         return done
     }
 
     mutating func finish() -> Turn? {
+        defer {
+            raw = []
+            smooth = []
+        }
+        if let last = raw.last, let turn = current, (last.heading - turn.furthest.heading) * turn.direction > 0 { current?.furthest = last }
+        return close()
+    }
+
+    private mutating func close() -> Turn? {
         defer { current = nil }
-        guard let current, abs(current.angle) >= Self.minAngle else { return nil }
-        return current
+        guard let current else { return nil }
+        let angle = current.furthest.heading - current.start.heading
+        guard angle * current.direction >= Self.minAngle else { return nil }
+        return Turn(time: current.start.time, angle: angle, peakLateralG: current.peakLateralG, entrySpeed: current.start.speed)
     }
 }
 

@@ -150,6 +150,8 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
 
     public var jumps: [Jump] = []
     public var turns: [Turn] = []
+    /// Which way of counting turns was used. nil is the first, which missed wide ones.
+    public var turnRule: Int?
     public var launches: [Launch] = []
     public var waypoints: [Waypoint] = []
 
@@ -159,6 +161,9 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     /// The course ridden, with its best lap as of this ride.
     public var course: Course?
     public var towRuns: [TowRun]?
+
+    public static let currentTurnRule = 2
+    public var needsRecount: Bool { (turnRule ?? 1) < Self.currentTurnRule }
 
     public var averageMovingSpeed: Double { movingDuration > 0 ? distance / movingDuration : 0 }
     public var longestJump: Jump? { jumps.max { $0.airtime < $1.airtime } }
@@ -178,6 +183,13 @@ public struct Ride: Codable, Identifiable, Sendable {
     public init(summary: RideSummary, track: [TrackPoint]) {
         self.summary = summary
         self.track = track
+    }
+
+    /// Counts the turns of a ride from before the current way of counting.
+    public mutating func recountTurns() {
+        guard summary.needsRecount, !track.isEmpty else { return }
+        summary.turns = Analysis.turns(track)
+        summary.turnRule = RideSummary.currentTurnRule
     }
 }
 

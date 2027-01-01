@@ -27,11 +27,23 @@ public struct RideStore: Sendable {
 
     public func save(_ ride: Ride) throws {
         try Self.encoder().encode(ride).write(to: rideURL(ride.id), options: .atomic)
-        try Self.encoder().encode(ride.summary).write(to: summaryURL(ride.id), options: .atomic)
+        do {
+            try save(ride.summary)
+        } catch {
+            // The ride is safe, which is what counts. Better no summary, which gets rebuilt, than an old one.
+            try? FileManager.default.removeItem(at: summaryURL(ride.id))
+        }
+    }
+
+    /// Updates a ride's entry in the logbook list only.
+    public func save(_ summary: RideSummary) throws {
+        try Self.encoder().encode(summary).write(to: summaryURL(summary.id), options: .atomic)
     }
 
     public func load(_ id: UUID) throws -> Ride {
-        try Self.decoder().decode(Ride.self, from: Data(contentsOf: rideURL(id)))
+        var ride = try Self.decoder().decode(Ride.self, from: Data(contentsOf: rideURL(id)))
+        ride.recountTurns()
+        return ride
     }
 
     public func delete(_ id: UUID) throws {

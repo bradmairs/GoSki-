@@ -14,6 +14,9 @@ public struct Coordinate: Codable, Hashable, Sendable {
         return URL(string: "https://maps.apple.com/?ll=\(at)&q=\(at)")!
     }
 
+    /// To about a centimetre.
+    var rounded: Coordinate { Coordinate(latitude: latitude.rounded(places: 7), longitude: longitude.rounded(places: 7)) }
+
     static let earthRadius = 6_371_000.0
 
     public func distance(to other: Coordinate) -> Double {
@@ -61,6 +64,11 @@ public enum Angle {
 }
 
 extension Double {
+    func rounded(places: Int) -> Double {
+        let scale = pow(10, Double(places))
+        return (self * scale).rounded() / scale
+    }
+
     var radians: Double { self * .pi / 180 }
     var degrees: Double { self * 180 / .pi }
 }
