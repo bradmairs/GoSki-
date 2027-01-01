@@ -4,7 +4,7 @@ import SwiftUI
 /// A small picture of a ride's route.
 struct RouteIcon: View {
     let outline: RouteOutline?
-    @ScaledMetric(relativeTo: .headline) private var scaled = 52
+    @ScaledMetric(relativeTo: .headline) private var scaled = 44
     private var size: CGFloat { min(scaled, 72) }
 
     var body: some View {

@@ -50,9 +50,11 @@ struct RideRow: View {
     let ride: RideSummary
     /// Opens the ride's map. Without it, the picture is only a picture.
     var onMap: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        layout {
             if let onMap, ride.outline?.isEmpty == false {
                 Button(action: onMap) { RouteIcon(outline: ride.outline) }.buttonStyle(.borderless).accessibilityLabel("Map of this ride")
             } else {
@@ -74,7 +76,7 @@ struct RideRow: View {
             }
             Text(ride.start, format: .dateTime.weekday().day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { figures(units) }.lineLimit(1)
+                HStack(spacing: 9) { figures(units) }.lineLimit(1)
                 VStack(alignment: .leading, spacing: 4) { figures(units) }
             }
             .font(.subheadline)

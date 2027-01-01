@@ -39,7 +39,7 @@ struct RideDetailView: View {
         }
         .frame(maxWidth: .infinity)
         .background(OceanBackground())
-        .navigationTitle(listed?.title ?? "")
+        .navigationTitle(part == .summary ? "" : listed?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let ride {
@@ -133,6 +133,11 @@ struct RideDetailView: View {
     @ViewBuilder private func overview(_ ride: Ride) -> some View {
         let units = model.settings.units
         let summary = ride.summary
+        // In full here: the title bar has little room beside its buttons.
+        VStack(alignment: .leading, spacing: 2) {
+            Text(listed?.title ?? summary.title).font(.title2.bold())
+            Text(summary.start, format: .dateTime.weekday().day().month().year().hour().minute()).font(.subheadline).foregroundStyle(.secondary)
+        }
         map(ride, height: 280)
         if ride.track.isEmpty { Text("No GPS route was recorded, so there's no map or graph.").font(.footnote).foregroundStyle(.secondary) }
         if !summary.notes.isEmpty { Text(summary.notes) }
