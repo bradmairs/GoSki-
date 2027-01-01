@@ -1,0 +1,562 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2808F755DA4A513AC6A7E4C5 /* GoSkiWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D00100FD995EB10245892857 /* GoSkiWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2A1A80110F93DD3E896F0B3D /* GoSkiKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BEE6B294D439A0D2BABE668 /* GoSkiKit */; };
+		4E21566EC68CF7FDFAC09844 /* GoSkiKit in Frameworks */ = {isa = PBXBuildFile; productRef = 86AAC0D9BFA204A852EBADFD /* GoSkiKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B7585FD5109A9FA5D1573987 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 756DC491C3624B599C6C6B54 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F58380BDB7CA7068EFA3C4F5;
+			remoteInfo = GoSkiWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E2871378E28F5D37F1089F0C /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				2808F755DA4A513AC6A7E4C5 /* GoSkiWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		4231AC3B1F17AC79B730878A /* GoSki.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = GoSki.entitlements; sourceTree = "<group>"; };
+		4753A1E5F3B0F4C436F8690E /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/WatchOS.platform/Developer/SDKs/WatchOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		99F75CD4EF0C7746C1B1E201 /* GoSki.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoSki.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB274B6665AFC89C1B20E569 /* GoSki-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoSki-Info.plist"; sourceTree = "<group>"; };
+		CD1D8E7B557D19EC60D8A4A2 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		D00100FD995EB10245892857 /* GoSkiWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoSkiWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F3CEC842D6A9F31C08C50D7D /* GoSkiWatch-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "GoSkiWatch-Info.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		339521E14B6ECB6B332D686A /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		72B6025639B4691155E21186 /* GoSki */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = GoSki;
+			sourceTree = "<group>";
+		};
+		8FB8146B72FC343F7D772B75 /* GoSkiWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = GoSkiWatch;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1C1BDF4E0B5DE1A9A06900E1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E21566EC68CF7FDFAC09844 /* GoSkiKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5571A4BD1A9023D50001494B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2A1A80110F93DD3E896F0B3D /* GoSkiKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0920ECFC0FBF00D89B47934E /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				AB274B6665AFC89C1B20E569 /* GoSki-Info.plist */,
+				F3CEC842D6A9F31C08C50D7D /* GoSkiWatch-Info.plist */,
+				4231AC3B1F17AC79B730878A /* GoSki.entitlements */,
+			);
+			name = Config;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		122846E11CB8AAC55A7B0F0F = {
+			isa = PBXGroup;
+			children = (
+				DDB4D9D1EB6AE9ECC2A841FA /* Products */,
+				339521E14B6ECB6B332D686A /* Shared */,
+				72B6025639B4691155E21186 /* GoSki */,
+				8FB8146B72FC343F7D772B75 /* GoSkiWatch */,
+				0920ECFC0FBF00D89B47934E /* Config */,
+			);
+			sourceTree = "<group>";
+		};
+		DDB4D9D1EB6AE9ECC2A841FA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				99F75CD4EF0C7746C1B1E201 /* GoSki.app */,
+				D00100FD995EB10245892857 /* GoSkiWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		6230E9A7ECA11A6C15DCE179 /* GoSki */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23CB27A4AAB5C5E30765B343 /* Build configuration list for PBXNativeTarget "GoSki" */;
+			buildPhases = (
+				52526BFFC38D0E75F6BD6B2E /* Sources */,
+				1C1BDF4E0B5DE1A9A06900E1 /* Frameworks */,
+				976664790AD5AA1E6BEF84FF /* Resources */,
+				E2871378E28F5D37F1089F0C /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				351B044B10A53A9C824DC386 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				339521E14B6ECB6B332D686A /* Shared */,
+				72B6025639B4691155E21186 /* GoSki */,
+			);
+			name = GoSki;
+			packageProductDependencies = (
+				86AAC0D9BFA204A852EBADFD /* GoSkiKit */,
+			);
+			productName = GoSki;
+			productReference = 99F75CD4EF0C7746C1B1E201 /* GoSki.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F58380BDB7CA7068EFA3C4F5 /* GoSkiWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 68593EA824DA28A4AA97405A /* Build configuration list for PBXNativeTarget "GoSkiWatch" */;
+			buildPhases = (
+				210F8AE119D7473271AD37DA /* Sources */,
+				5571A4BD1A9023D50001494B /* Frameworks */,
+				5D3C9C598B488F14042C93B9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				339521E14B6ECB6B332D686A /* Shared */,
+				8FB8146B72FC343F7D772B75 /* GoSkiWatch */,
+			);
+			name = GoSkiWatch;
+			packageProductDependencies = (
+				3BEE6B294D439A0D2BABE668 /* GoSkiKit */,
+			);
+			productName = GoSkiWatch;
+			productReference = D00100FD995EB10245892857 /* GoSkiWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		756DC491C3624B599C6C6B54 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = B13962204B53A8BDB0F30399 /* Build configuration list for PBXProject "GoSki" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 122846E11CB8AAC55A7B0F0F;
+			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */,
+			);
+			preferredProjectObjectVersion = 100;
+			productRefGroup = DDB4D9D1EB6AE9ECC2A841FA /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6230E9A7ECA11A6C15DCE179 /* GoSki */,
+				F58380BDB7CA7068EFA3C4F5 /* GoSkiWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5D3C9C598B488F14042C93B9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		976664790AD5AA1E6BEF84FF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		210F8AE119D7473271AD37DA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		52526BFFC38D0E75F6BD6B2E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		351B044B10A53A9C824DC386 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = GoSkiWatch;
+			target = F58380BDB7CA7068EFA3C4F5 /* GoSkiWatch */;
+			targetProxy = B7585FD5109A9FA5D1573987 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3D4AD99E5269C1AD39C4F1F6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSki-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		409C6FB54817A0C533ADE1D7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki shows your heart rate and calories while you ride.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.goski;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		921EC2237804CD664E9C1C67 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSki-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C46B684DE8D1646069FF7A0E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D09AE9209D015FD5537E6138 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/GoSki.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki shows your heart rate and calories while you ride.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.goski;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		E196685CABD050B0549FC07A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		23CB27A4AAB5C5E30765B343 /* Build configuration list for PBXNativeTarget "GoSki" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3D4AD99E5269C1AD39C4F1F6 /* Release */,
+				921EC2237804CD664E9C1C67 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		68593EA824DA28A4AA97405A /* Build configuration list for PBXNativeTarget "GoSkiWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D09AE9209D015FD5537E6138 /* Release */,
+				409C6FB54817A0C533ADE1D7 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B13962204B53A8BDB0F30399 /* Build configuration list for PBXProject "GoSki" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C46B684DE8D1646069FF7A0E /* Debug */,
+				E196685CABD050B0549FC07A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = GoSkiKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3BEE6B294D439A0D2BABE668 /* GoSkiKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */;
+			productName = GoSkiKit;
+		};
+		86AAC0D9BFA204A852EBADFD /* GoSkiKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */;
+			productName = GoSkiKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 756DC491C3624B599C6C6B54 /* Project object */;
+}
