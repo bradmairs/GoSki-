@@ -256,7 +256,7 @@ public struct Craft: Codable, Hashable, Sendable {
 }
 
 public struct RideSettings: Codable, Hashable, Sendable {
-    public var units: UnitSystem = .imperial
+    public var units: UnitSystem = .metric
     public var craft = Craft()
     public var maxHeartRate = 190.0
     /// nil disables the alert.

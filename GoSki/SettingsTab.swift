@@ -85,7 +85,7 @@ struct SettingsTab: View {
         Toggle(title, isOn: Binding { value.wrappedValue != nil } set: { value.wrappedValue = $0 ? parse(initial) : nil })
         if let current = value.wrappedValue {
             let shown = Int(display(current).rounded())
-            Stepper("\(shown) \(label)", value: Binding { shown } set: { value.wrappedValue = parse(Double($0)) }, in: 1...100)
+            Stepper("\(shown) \(label)", value: Binding { shown } set: { value.wrappedValue = parse(Double($0)) }, in: 1...150)
         }
     }
 }

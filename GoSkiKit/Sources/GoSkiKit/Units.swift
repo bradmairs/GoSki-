@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything in GoSkiKit is SI (metres, seconds, m/s). This is the only place values become display units.
 public enum UnitSystem: String, Codable, CaseIterable, Sendable {
-    case imperial, metric, nautical
+    case metric, imperial, nautical
 
     public var name: String {
         switch self {

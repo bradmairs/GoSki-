@@ -9,7 +9,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 **While you ride**
 - Current, max and average speed, distance, time, heart rate and zone
 - Jump detection with airtime, estimated height and landing G
-- Turns, donuts, lateral G, and 0–30 / 0–50 mph launch times (or the km/h and knot equivalents)
+- Turns, donuts, lateral G, and 0–50 / 0–80 km/h launch times (or the mph and knot equivalents)
 - Arrow and distance back to launch
 - **Overboard** button that marks the spot and points back to it; a hard impact followed by a sudden stop marks it automatically
 - Send your current position as a Maps link (a snapshot, not live tracking)

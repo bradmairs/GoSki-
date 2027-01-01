@@ -39,6 +39,7 @@ final class GeoTests: XCTestCase {
     }
 
     func testUnits() {
+        XCTAssertEqual(RideSettings().units, .metric)
         XCTAssertEqual(UnitSystem.imperial.speed(10), 22.37, accuracy: 0.01)
         XCTAssertEqual(UnitSystem.nautical.metresPerSecond(fromSpeed: 1), 0.5144, accuracy: 0.001)
         XCTAssertEqual(Format.duration(3723), "1:02:03")
@@ -272,7 +273,7 @@ final class AnalysisTests: XCTestCase {
         XCTAssertFalse(s.launches.isEmpty)
         XCTAssertNotNil(s.waterFeel)
         XCTAssertNotNil(s.averageHeartRate)
-        let bests = PersonalBests([s], units: .imperial)
+        let bests = PersonalBests([s], units: .metric)
         XCTAssertEqual(bests.topSpeed?.id, s.id)
         XCTAssertFalse(bests.bestLaunches.isEmpty)
     }

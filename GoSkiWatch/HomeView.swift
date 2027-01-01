@@ -107,7 +107,7 @@ struct SettingsView: View {
             }
             Picker("Speed alert", selection: limit($model.settings.speedLimit, to: units.speed, from: units.metresPerSecond(fromSpeed:))) {
                 Text("Off").tag(0)
-                ForEach(Array(stride(from: 5, through: 80, by: 5)), id: \.self) { Text("\($0) \(units.speedLabel)").tag($0) }
+                ForEach(Array(stride(from: 5, through: 130, by: 5)), id: \.self) { Text("\($0) \(units.speedLabel)").tag($0) }
             }
             Picker("Distance alert", selection: limit($model.settings.maxDistanceFromLaunch, to: units.distance, from: units.metres(fromDistance:))) {
                 Text("Off").tag(0)
