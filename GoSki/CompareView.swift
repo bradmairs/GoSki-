@@ -30,16 +30,19 @@ struct CompareView: View {
                 if others.isEmpty {
                     ContentUnavailableView("Only one ride so far", systemImage: "arrow.left.arrow.right", description: Text("Once there's another, you can compare them here."))
                 } else {
-                    HStack {
-                        Text("Against").font(.headline)
-                        Spacer()
-                        Picker("Against", selection: $otherID) {
-                            if otherID == nil { Text("Searching…").tag(UUID?.none) }
-                            ForEach(others) { Text(name($0)).tag(Optional($0.id)) }
+                    // At large text sizes the two don't fit side by side.
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Against").font(.headline).fixedSize()
+                            Spacer()
+                            rivalPicker
                         }
-                        // Or it keeps the width of its first text and wraps the next. A date is never too long.
-                        .fixedSize()
+                        VStack(alignment: .leading) {
+                            Text("Against").font(.headline)
+                            rivalPicker
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding().glassCard()
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     if isWorking {
@@ -59,6 +62,15 @@ struct CompareView: View {
         .navigationTitle("Compare")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: otherID) { await compare() }
+    }
+
+    private var rivalPicker: some View {
+        Picker("Against", selection: $otherID) {
+            if otherID == nil { Text("Searching…").tag(UUID?.none) }
+            ForEach(others) { Text(name($0)).tag(Optional($0.id)) }
+        }
+        // Or it keeps the width of its first text and wraps the next. A date is never too long.
+        .fixedSize()
     }
 
     /// Not the title: that can be any length, and half of them are "Morning ride".
