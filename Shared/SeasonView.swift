@@ -26,7 +26,10 @@ struct SeasonView: View {
                         #if os(iOS)
                         Picker("Show", selection: $measure) { ForEach(Measure.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
                         #else
-                        Picker("Show", selection: $measure) { ForEach(Measure.allCases, id: \.self) { Text($0.rawValue) } }
+                        // Left out of the screenshot, where it would push the graph off the screen.
+                        if AppModel.demoScreen != "season" {
+                            Picker("Show", selection: $measure) { ForEach(Measure.allCases, id: \.self) { Text($0.rawValue) } }
+                        }
                         #endif
                         chart(season)
                     }
@@ -72,7 +75,9 @@ struct SeasonView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(unit).font(.caption).foregroundStyle(.secondary)
             Chart(Array(season.months.enumerated()), id: \.offset) { index, month in
-                BarMark(x: .value("Month", index), y: .value(measure.rawValue, value(month)), width: .ratio(0.65))
+                // With explicit edges: a bar on a number axis has no width of its own.
+                RectangleMark(xStart: .value("Month", Double(index) - 0.33), xEnd: .value("Month", Double(index) + 0.33),
+                              yStart: .value("None", 0), yEnd: .value(measure.rawValue, value(month)))
                     .foregroundStyle(Style.accent)
                     .cornerRadius(3)
                     .accessibilityLabel(month.start.formatted(.dateTime.month(.wide)))

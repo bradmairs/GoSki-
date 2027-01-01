@@ -34,9 +34,11 @@ struct CompareView: View {
                         Text("Against").font(.headline)
                         Spacer()
                         Picker("Against", selection: $otherID) {
-                            if otherID == nil { Text("Finding a match…").tag(UUID?.none) }
+                            if otherID == nil { Text("Searching…").tag(UUID?.none) }
                             ForEach(others) { Text(name($0)).tag(Optional($0.id)) }
                         }
+                        // Or it keeps the width of its first text and wraps the next. A date is never too long.
+                        .fixedSize()
                     }
                     .padding().glassCard()
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -59,7 +61,8 @@ struct CompareView: View {
         .task(id: otherID) { await compare() }
     }
 
-    private func name(_ ride: RideSummary) -> String { "\(ride.title), \(ride.start.formatted(.dateTime.day().month()))" }
+    /// Not the title: that can be any length, and half of them are "Morning ride".
+    private func name(_ ride: RideSummary) -> String { ride.start.formatted(.dateTime.day().month().hour().minute()) }
 
     private func compare() async {
         guard !others.isEmpty else { return }

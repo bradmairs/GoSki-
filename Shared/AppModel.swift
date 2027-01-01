@@ -90,7 +90,8 @@ final class AppModel {
             let lapStart = Date.now.addingTimeInterval(-3 * 86400)
             try? store.save(DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400)))
             for i in 0..<5 {
-                let start = Date.now.addingTimeInterval(-Double(i * 4 + 1) * 86400)
+                let gap = Self.demoScreen == "season" ? 33 : 4
+                let start = Date.now.addingTimeInterval(-Double(i * gap + 1) * 86400)
                 var ride = DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1))
                 if i % 2 == 1 { ride.summary.skiID = second.id }
                 try? store.save(ride)
