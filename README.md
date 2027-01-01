@@ -24,11 +24,13 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 **Afterwards**
 - Route map coloured from the ride's slowest speed (blue) to its fastest (red)
 - Speed and heart rate graphs on one shared time axis; touch a moment to see it on both and on the map
-- Heart rate zones, fastest runs, biggest jumps
+- Each ride sorted into sections: summary, laps or tow runs, graphs, and jumps
+- Rides named after the part of day and the place ("Morning ride, Glenelg"). A name you type stays. Apple looks up the place from where the ride started
+- Every ride on one map: tap a route to see which rides went there (iPhone)
 - Logbook and personal records, for all your jet skis or just one
 - Season totals: hours, distance and top speed by month
 - Compare two rides: where you were faster on the water they share (iPhone)
-- Share a ride card (route shape only, no map) or a GPX file
+- Share a ride card (route shape only, without the map or the place) or a GPX file
 
 - Replay video of the route with speed and jumps (iPhone), with or without the map
 

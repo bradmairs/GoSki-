@@ -53,6 +53,7 @@ final class AppModel {
     @ObservationIgnored let store: RideStore
     let sync = SyncService()
     @ObservationIgnored private var isStampingSettings = false
+    @ObservationIgnored private var isNaming = false
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
     @ObservationIgnored private var checkpointWrite: Task<Void, Never>?
     @ObservationIgnored private var shownGlance: RideGlance?
@@ -92,12 +93,17 @@ final class AppModel {
             settings[ski: second.id].craft.name = "Race ski"
             settings[ski: second.id].service.startingHours = 12
             let lapStart = Date.now.addingTimeInterval(-3 * 86400)
-            try? store.save(DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400)))
+            var laps = DemoRide.laps(start: lapStart, settings: settings).ride(endingAt: lapStart.addingTimeInterval(400))
+            laps.complete()
+            laps.summary.setPlace("Miami Beach")
+            try? store.save(laps)
             for i in 0..<5 {
                 let gap = Self.demoScreen == "season" ? 33 : 4
                 let start = Date.now.addingTimeInterval(-Double(i * gap + 1) * 86400)
                 var ride = DemoRide.make(start: start, settings: settings, minutes: 18 + i * 6, seed: UInt64(i + 1))
                 if i % 2 == 1 { ride.summary.skiID = second.id }
+                ride.complete()
+                ride.summary.setPlace("Miami Beach")
                 try? store.save(ride)
             }
         }
@@ -144,7 +150,10 @@ final class AppModel {
         } else {
             connectSync()
             updateWatchFace()
-            Task(priority: .utility) { await recountTurns() }
+            Task(priority: .utility) {
+                await completeRides()
+                nameRides()
+            }
             // A position left behind by a ride that ended offline or in a crash.
             if !settings.isSharing(at: .now) || interrupted == nil { Task { await group.stopSharing() } }
             if interrupted != nil { recovery = Task { await recoverInterrupted() } }
@@ -252,7 +261,8 @@ final class AppModel {
 
     func savePendingRide() {
         autoSaveAt = nil
-        guard let ride = pendingRide else { return }
+        guard var ride = pendingRide else { return }
+        ride.complete()
         do {
             try store.save(ride)
         } catch {
@@ -264,6 +274,7 @@ final class AppModel {
         list(ride.summary)
         recordResults(of: ride)
         syncRides()
+        nameRides()
         Task {
             do {
                 try await health.endSession(saving: ride)
@@ -396,15 +407,37 @@ final class AppModel {
         rides = updated
     }
 
-    /// Gives rides from before wide turns counted their turns, once. One at a time in the background: each has to be read in full.
-    private func recountTurns() async {
-        for id in rides.filter(\.needsRecount).map(\.id) {
+    /// Gives older rides what later versions work out, once. One at a time in the background: each has to be read in full.
+    private func completeRides() async {
+        for id in rides.filter(\.isIncomplete).map(\.id) {
             guard !recorder.isActive else { return }
             guard let ride = await loadRide(id), var summary = rides.first(where: { $0.id == id }) else { continue }
             summary.turns = ride.summary.turns
             summary.turnRule = RideSummary.currentTurnRule
+            summary.outline = ride.summary.outline
             try? store.save(summary)
             list(summary)
+        }
+    }
+
+    /// Adds the place to rides still named only after the time of day. Without a signal they wait for another time.
+    private func nameRides() {
+        guard !Self.isDemo, !isNaming else { return }
+        isNaming = true
+        Task(priority: .utility) {
+            defer { isNaming = false }
+            while !recorder.isActive, let ride = rides.first(where: \.needsPlace), let start = ride.outline?.start {
+                let known = ride.knownPlace(from: rides)
+                let asked = known == nil ? await PlaceNames.name(of: start) : nil
+                guard let place = known ?? asked else { return }
+                // It may have been renamed or deleted meanwhile.
+                guard var current = rides.first(where: { $0.id == ride.id }) else { continue }
+                current.setPlace(place)
+                try? store.save(current)
+                list(current)
+                // Apple turns away apps that ask too often.
+                if known == nil { try? await Task.sleep(for: .seconds(2)) }
+            }
         }
     }
 
@@ -415,6 +448,8 @@ final class AppModel {
 
     @discardableResult
     func update(_ ride: Ride) -> Bool {
+        var ride = ride
+        ride.complete()
         do {
             try store.save(ride)
             list(ride.summary)
@@ -462,6 +497,7 @@ final class AppModel {
     /// Gets watch rides onto the phone. Called whenever either app opens or the two come into range.
     func syncRides() {
         guard !Self.isDemo else { return }
+        nameRides()
         #if os(watchOS)
         if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
         #else
@@ -499,15 +535,16 @@ final class AppModel {
             // A resend must not overwrite a title or notes edited here, or undo a delete.
             if self.hasRide(ride.id.uuidString) { return true }
             var ride = ride
-            ride.recountTurns()
             // Keep what was written here on the first part of a ride that was carried on.
             let replaced = ride.summary.replaces ?? []
             if let part = self.rides.first(where: { replaced.contains($0.id) }) {
                 ride.summary.title = part.title
+                ride.summary.place = part.place
                 ride.summary.notes = part.notes
             }
             guard self.update(ride) else { return false }
             replaced.forEach(self.retire)
+            self.nameRides()
             return true
         }
         sync.hasRide = { [weak self] in self?.hasRide($0) ?? false }

@@ -35,14 +35,20 @@ public struct RideStore: Sendable {
         }
     }
 
-    /// Updates a ride's entry in the logbook list only.
+    /// Updates a ride's entry in the logbook list only. Its name, place and outline count from there when the ride is opened,
+    /// so they can change without writing the whole ride again.
     public func save(_ summary: RideSummary) throws {
         try Self.encoder().encode(summary).write(to: summaryURL(summary.id), options: .atomic)
     }
 
     public func load(_ id: UUID) throws -> Ride {
         var ride = try Self.decoder().decode(Ride.self, from: Data(contentsOf: rideURL(id)))
-        ride.recountTurns()
+        if let data = try? Data(contentsOf: summaryURL(id)), let listed = try? Self.decoder().decode(RideSummary.self, from: data) {
+            ride.summary.title = listed.title
+            ride.summary.place = listed.place
+            ride.summary.outline = listed.outline
+        }
+        ride.complete()
         return ride
     }
 
@@ -89,7 +95,9 @@ public struct RideStore: Sendable {
     /// Files an interrupted ride into the logbook and returns it.
     @discardableResult
     public func recoverCheckpoint() -> Ride? {
-        guard let ride = checkpoint()?.ride, (try? save(ride)) != nil else { return nil }
+        guard var ride = checkpoint()?.ride else { return nil }
+        ride.complete()
+        guard (try? save(ride)) != nil else { return nil }
         clearCheckpoint()
         return ride
     }

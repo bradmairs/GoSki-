@@ -81,13 +81,20 @@ private struct StartView: View {
     private var hero: some View {
         VStack(spacing: 12) {
             if let last = model.rides.first {
-                Text("LAST RIDE").font(.caption.bold()).foregroundStyle(.secondary)
-                Text(model.settings.units.speedText(last.topSpeed)).font(.system(size: 52, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
-                Text("top speed over \(model.settings.units.distanceText(last.distance))").font(.subheadline).foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("LAST RIDE").font(.caption.bold()).foregroundStyle(.secondary)
+                        Text(model.settings.units.speedText(last.topSpeed)).font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
+                            .lineLimit(1).minimumScaleFactor(0.6).accessibilityLabel("Top speed \(model.settings.units.speedText(last.topSpeed))")
+                        Text(last.title).font(.subheadline.bold())
+                        Text("\(model.settings.units.distanceText(last.distance)) in \(Format.duration(last.activeDuration))").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    RouteIcon(outline: last.outline)
+                }
             } else {
                 Text("Ready to ride?").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Style.brand)
             }
-            Spacer(minLength: 30)
             SkiPicker().tint(.white)
             ModePicker()
             Button {
@@ -104,9 +111,9 @@ private struct StartView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 330)
-        .background(alignment: .bottom) { Waves().frame(height: 210) }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .bottom) { Waves().frame(height: 170) }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .glassCard(28)
     }

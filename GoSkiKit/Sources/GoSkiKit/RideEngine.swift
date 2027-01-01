@@ -54,7 +54,7 @@ public final class RideEngine {
         launchTimer = LaunchTimer(targets: settings.launchTargets)
         lapTimer = LapTimer(course: settings.mode == .laps ? settings.course : nil)
         startingFuel = settings.craft.tankCapacity * min(1, max(0, fuelFraction))
-        summary = RideSummary(title: Self.defaultTitle(for: start), craftName: settings.craft.name, source: source, start: start, end: start)
+        summary = RideSummary(title: RideName.partOfDay(start), craftName: settings.craft.name, source: source, start: start, end: start)
         summary.mode = settings.mode
         summary.turnRule = RideSummary.currentTurnRule
         summary.skiID = settings.ski.id
@@ -438,15 +438,6 @@ public final class RideEngine {
             if raised.insert(alert).inserted { alerts.append(alert) }
         } else if clear {
             raised.remove(alert)
-        }
-    }
-
-    static func defaultTitle(for date: Date, calendar: Calendar = .current) -> String {
-        switch calendar.component(.hour, from: date) {
-        case 4..<8: "Dawn ride"
-        case 8..<12: "Morning ride"
-        case 12..<17: "Afternoon ride"
-        default: "Evening ride"
         }
     }
 }

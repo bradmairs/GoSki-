@@ -165,9 +165,15 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     /// Earlier parts of this ride, filed when the app closed unexpectedly. This ride holds all of them, so they go once it's saved.
     /// Only build 5 split rides this way; now the same ride carries on. Kept for the rides it made.
     public var replaces: [UUID]?
+    /// The route, roughly, for the logbook's pictures and the map of all rides.
+    public var outline: RouteOutline?
+    /// Where the ride started, as looked up for its name. "" if that has no name.
+    public var place: String?
 
     public static let currentTurnRule = 2
     public var needsRecount: Bool { (turnRule ?? 1) < Self.currentTurnRule }
+    /// Saved by a version that knew less. Opening the ride works out what's missing.
+    public var isIncomplete: Bool { needsRecount || outline == nil }
 
     /// Never above the top speed, as it could be on a ride of a few seconds with poor GPS.
     public var averageMovingSpeed: Double {
@@ -193,9 +199,10 @@ public struct Ride: Codable, Identifiable, Sendable {
         self.track = track
     }
 
-    /// Counts the turns of a ride from before the current way of counting.
-    public mutating func recountTurns() {
-        guard summary.needsRecount, !track.isEmpty else { return }
+    /// Works out whatever the version that recorded the ride didn't.
+    public mutating func complete() {
+        if summary.outline == nil { summary.outline = RouteOutline(track) }
+        guard summary.needsRecount else { return }
         summary.turns = Analysis.turns(track)
         summary.turnRule = RideSummary.currentTurnRule
     }

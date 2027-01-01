@@ -8,7 +8,7 @@ struct ShareCardLink: View {
 
     var body: some View {
         if let image = render() {
-            ShareLink("Ride card", item: image, preview: SharePreview(ride.summary.title, image: image))
+            ShareLink("Ride card", item: image, preview: SharePreview(ride.summary.titleWithoutPlace, image: image))
         }
     }
 
@@ -32,8 +32,8 @@ struct ShareCard: View {
                 Spacer()
                 Text(s.start, format: .dateTime.day().month().year()).font(.subheadline).opacity(0.7)
             }
-            Text(s.title).font(.title.bold())
-            RouteShape(track: Analysis.thinned(ride.track, limit: 600))
+            Text(s.titleWithoutPlace).font(.title.bold())
+            RouteShape(outline: RouteOutline(ride.track, limit: 600))
                 .stroke(LinearGradient(colors: [Style.accent, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
                         style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .frame(height: 220)
@@ -60,30 +60,5 @@ struct ShareCard: View {
             Text(value).font(.headline.monospacedDigit())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct RouteShape: Shape {
-    let track: [TrackPoint]
-
-    func path(in rect: CGRect) -> Path {
-        guard let first = track.first?.coordinate else { return Path() }
-        // Flat projection around the start; longitude shrinks with latitude.
-        let squeeze = cos(first.latitude * .pi / 180)
-        let points: [CGPoint] = track.map { point in
-            let x: Double = (point.coordinate.longitude - first.longitude) * squeeze
-            let y: Double = first.latitude - point.coordinate.latitude
-            return CGPoint(x: x, y: y)
-        }
-        let (xs, ys) = (points.map(\.x), points.map(\.y))
-        let (minX, maxX, minY, maxY) = (xs.min()!, xs.max()!, ys.min()!, ys.max()!)
-        let scale = min(rect.width / max(maxX - minX, 1e-9), rect.height / max(maxY - minY, 1e-9))
-        let (offsetX, offsetY) = (rect.midX - (minX + maxX) / 2 * scale, rect.midY - (minY + maxY) / 2 * scale)
-        return Path { path in
-            for (i, p) in points.enumerated() {
-                let q = CGPoint(x: p.x * scale + offsetX, y: p.y * scale + offsetY)
-                if i == 0 || track[i].segment != track[i - 1].segment { path.move(to: q) } else { path.addLine(to: q) }
-            }
-        }
     }
 }
