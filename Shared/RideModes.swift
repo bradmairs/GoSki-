@@ -137,7 +137,14 @@ struct SlowZoneBadge: View {
     var body: some View {
         if let zone = live.slowZone {
             let units = model.settings.units
-            Text("\(zone.name) · \(Int(units.speed(zone.limit).rounded())) \(units.speedLabel)")
+            let limit = "\(Int(units.speed(zone.limit).rounded())) \(units.speedLabel)"
+            // The watch has no room for the name, and the limit must never be cut off.
+            #if os(iOS)
+            let text = "\(zone.name) · \(limit)"
+            #else
+            let text = "Limit \(limit)"
+            #endif
+            Text(text)
                 .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(live.isOverZoneLimit ? Style.danger : .gray.opacity(0.5), in: Capsule())
