@@ -497,3 +497,70 @@ final class SkiTests: XCTestCase {
         XCTAssertEqual(s[ski: Ski.firstID].craft.tankCapacity, 70)
     }
 }
+
+final class ChartTests: XCTestCase {
+    func testAxisMarksAreWholeDistinctAndCoverEverything() {
+        for units in UnitSystem.allCases {
+            for top in stride(from: 0.0, through: 45, by: 0.37) {
+                let values = [0, units.speed(top)]
+                for intervals in 2...5 {
+                    let axis = ChartAxis.covering(values, startsAtZero: true, maxIntervals: intervals)
+                    XCTAssertEqual(axis.lower, 0)
+                    XCTAssertGreaterThanOrEqual(axis.upper, values[1])
+                    XCTAssertTrue((2...intervals + 1).contains(axis.marks.count))
+                    XCTAssertEqual(Set(axis.marks.map { Int($0) }).count, axis.marks.count, "labels repeat at \(top)")
+                    XCTAssertTrue(axis.marks.allSatisfy { $0 == $0.rounded() })
+                }
+            }
+        }
+        let heart = ChartAxis.covering([94, 168], startsAtZero: false, maxIntervals: 4)
+        XCTAssertEqual(heart.marks, [75, 100, 125, 150, 175])
+        XCTAssertEqual(ChartAxis.covering([120, 120], startsAtZero: false, maxIntervals: 3).marks, [120, 121])
+        XCTAssertEqual(ChartAxis.covering([], startsAtZero: true, maxIntervals: 3).marks, [0, 1])
+    }
+
+    func testTimeMarks() {
+        for length in [0, 1, 8, 45, 119, 120, 300, 1079, 3600, 7200, 21600, 43200.0] {
+            for most in [3, 5] {
+                let axis = ChartAxis.time(length: length, maxMarks: most)
+                XCTAssertTrue((1...most).contains(axis.marks.count), "\(length)")
+                XCTAssertEqual(axis.marks.first, 0)
+                XCTAssertTrue(axis.marks.allSatisfy { $0 == 0 || $0 < length })
+                let labels = axis.marks.map { $0 / axis.secondsPerUnit }
+                XCTAssertTrue(labels.allSatisfy { $0 == $0.rounded() })
+            }
+        }
+        let hour = ChartAxis.time(length: 3600, maxMarks: 5)
+        XCTAssertEqual(hour.marks.map { $0 / hour.secondsPerUnit }, [0, 15, 30, 45])
+        XCTAssertEqual(hour.unit, "min")
+        XCTAssertEqual(ChartAxis.time(length: 50, maxMarks: 5).unit, "s")
+    }
+
+    func testThinnedGraphStillShowsTheFastestMoment() {
+        var ride = DemoRide.make(start: t0, minutes: 240)
+        ride.track[7001].speed = 31
+        ride.summary.topSpeed = 31
+        ride.track[9001].speed = 60
+        let points = Analysis.charted(ride, limit: 150)
+        XCTAssertLessThan(points.count, 200)
+        XCTAssertEqual(points.map(\.speed).max(), 31)
+        XCTAssertTrue(points.contains { $0.time == ride.track[7001].time })
+        XCTAssertEqual(points.map(\.time), points.map(\.time).sorted())
+        XCTAssertEqual(points.last?.time, ride.track.last?.time)
+        XCTAssertEqual(points.compactMap(\.heartRate).max(), ride.track.compactMap(\.heartRate).max())
+        ride.track = []
+        XCTAssertTrue(Analysis.charted(ride, limit: 150).isEmpty)
+    }
+
+    func testLinesBreakWhereNothingWasRecorded() {
+        func point(_ t: Double, _ bpm: Double?, _ segment: Int = 0) -> TrackPoint {
+            TrackPoint(time: t0.addingTimeInterval(t), coordinate: dock, speed: 5, course: nil, heartRate: bpm, segment: segment)
+        }
+        let points = [point(1, 100), point(2, 101), point(3, nil), point(4, 102), point(5, 103), point(90, 104), point(91, 105, 1)]
+        let heart = Analysis.series(points, since: t0) { $0.heartRate }
+        XCTAssertEqual(heart.map(\.run), [0, 0, 1, 1, 2, 3])
+        XCTAssertEqual(heart.map(\.time), [1, 2, 4, 5, 90, 91])
+        XCTAssertEqual(Analysis.series(points, since: t0) { $0.speed }.map(\.run), [0, 0, 0, 0, 0, 1, 2])
+        XCTAssertTrue(Analysis.series([], since: t0) { $0.speed }.isEmpty)
+    }
+}

@@ -11,18 +11,13 @@ struct RideCharts: View {
     @Binding var selection: TrackPoint?
     #if os(watchOS)
     private let height: CGFloat = 62
+    private let detail = (time: 4, value: 2)
     #else
     private let height: CGFloat = 150
+    private let detail = (time: 6, value: 4)
     #endif
 
     private var length: Double { max(1, points.last.map { $0.time.timeIntervalSince(start) } ?? 1) }
-
-    /// Whole-minute marks, about four across.
-    private var timeMarks: [Double] {
-        let steps: [Double] = [30, 60, 120, 300, 600, 900, 1800, 3600, 7200]
-        let step = steps.first { length / $0 <= 4.5 } ?? 14400
-        return Array(stride(from: 0, through: length, by: step))
-    }
 
     var body: some View {
         let hasHeartRate = points.contains { $0.heartRate != nil }
@@ -63,66 +58,65 @@ struct RideCharts: View {
     }
 
     private func chart(_ color: Color, startsAtZero: Bool, showsTime: Bool, value: @escaping (TrackPoint) -> Double?) -> some View {
-        let values = points.compactMap(value)
-        let top = max(1, (values.max() ?? 1) * 1.05)
-        let bottom = startsAtZero ? 0 : (values.min() ?? 0) * 0.9
-        return Chart {
-            ForEach(points, id: \.time) { point in
-                if let y = value(point) {
-                    let x = point.time.timeIntervalSince(start)
-                    AreaMark(x: .value("Time", x), yStart: .value("Base", bottom), yEnd: .value("Value", y), series: .value("Segment", point.segment))
-                        .foregroundStyle(LinearGradient(colors: [color.opacity(0.35), color.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                    LineMark(x: .value("Time", x), y: .value("Value", y), series: .value("Segment", point.segment))
+        let line = Analysis.series(points, since: start, value: value)
+        let axis = ChartAxis.covering(line.map(\.value), startsAtZero: startsAtZero, maxIntervals: detail.value)
+        let time = ChartAxis.time(length: length, maxMarks: detail.time)
+        let fill = LinearGradient(colors: [color.opacity(0.35), color.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+        return VStack(alignment: .trailing, spacing: 2) {
+            Chart {
+                ForEach(line, id: \.time) { point in
+                    AreaMark(x: .value("Time", point.time), yStart: .value("Base", axis.lower), yEnd: .value("Value", point.value), series: .value("Run", point.run))
+                        .foregroundStyle(fill)
+                    LineMark(x: .value("Time", point.time), y: .value("Value", point.value), series: .value("Run", point.run))
                         .foregroundStyle(color)
                         .lineStyle(StrokeStyle(lineWidth: 1.5))
                 }
-            }
-            if let selection {
-                RuleMark(x: .value("Time", selection.time.timeIntervalSince(start))).foregroundStyle(.white.opacity(0.8))
-                if let y = value(selection) {
-                    PointMark(x: .value("Time", selection.time.timeIntervalSince(start)), y: .value("Value", y)).foregroundStyle(.white)
+                if let selection {
+                    let x = selection.time.timeIntervalSince(start)
+                    RuleMark(x: .value("Time", x)).foregroundStyle(.white.opacity(0.8))
+                    if let y = value(selection) { PointMark(x: .value("Time", x), y: .value("Value", y)).foregroundStyle(.white) }
                 }
             }
-        }
-        .chartXScale(domain: 0...length)
-        .chartYScale(domain: bottom...top)
-        .chartXAxis {
-            AxisMarks(values: timeMarks) { mark in
-                AxisGridLine()
-                // A label at the very edge would be cut off.
-                if showsTime, let seconds = mark.as(Double.self), seconds < length * 0.9 {
-                    AxisValueLabel { Text(Format.duration(seconds)) }
+            .chartXScale(domain: 0...length)
+            .chartYScale(domain: axis.lower...axis.upper)
+            .chartXAxis {
+                AxisMarks(values: time.marks) { mark in
+                    AxisGridLine()
+                    if showsTime, let seconds = mark.as(Double.self) {
+                        AxisValueLabel { Text("\(Int(seconds / time.secondsPerUnit))").monospacedDigit() }
+                    }
                 }
             }
-        }
-        .chartYAxis {
-            // Fixed-width labels keep the two plots exactly the same width, so their times line up.
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { mark in
-                AxisGridLine()
-                if let number = mark.as(Double.self) {
-                    AxisValueLabel { Text("\(Int(number))").monospacedDigit().frame(width: 28, alignment: .trailing) }
+            .chartYAxis {
+                // Fixed-width labels keep the two plots exactly the same width, so their times line up.
+                AxisMarks(position: .leading, values: axis.marks) { mark in
+                    AxisGridLine()
+                    if let number = mark.as(Double.self) {
+                        AxisValueLabel { Text("\(Int(number))").monospacedDigit().frame(width: 28, alignment: .trailing) }
+                    }
                 }
             }
+            .chartXSelection(value: Binding<Double?> {
+                selection?.time.timeIntervalSince(start)
+            } set: { seconds in
+                selection = seconds.flatMap { Analysis.nearest(in: points, to: start.addingTimeInterval($0)) }
+            })
+            .frame(height: height)
+            if showsTime { Text("Time (\(time.unit))").font(.caption2).foregroundStyle(.secondary) }
         }
-        .chartXSelection(value: Binding<Double?> {
-            selection?.time.timeIntervalSince(start)
-        } set: { seconds in
-            selection = seconds.flatMap { Analysis.nearest(in: points, to: start.addingTimeInterval($0)) }
-        })
-        .frame(height: height)
     }
 }
 
 /// Key to the map colours, from this ride's slowest speed to its fastest.
 struct SpeedLegend: View {
-    let track: [TrackPoint]
+    let ride: Ride
     let units: UnitSystem
 
     var body: some View {
         HStack {
-            Text("\(Int(units.speed(track.map(\.speed).min() ?? 0).rounded()))")
+            Text("\(Int(units.speed(ride.track.map(\.speed).min() ?? 0).rounded()))")
             LinearGradient(colors: Style.speeds, startPoint: .leading, endPoint: .trailing).frame(height: 6).clipShape(Capsule())
-            Text("\(Int(units.speed(track.map(\.speed).max() ?? 0).rounded())) \(units.speedLabel)")
+            Text("\(Int(units.speed(ride.summary.topSpeed).rounded())) \(units.speedLabel)")
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)

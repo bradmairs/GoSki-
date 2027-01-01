@@ -115,7 +115,7 @@ struct ZoneBars: View {
                 HStack {
                     Text("Z\(i + 1)").font(.caption.bold()).frame(width: 24, alignment: .leading)
                     GeometryReader { box in
-                        Capsule().fill(Style.zones[i]).frame(width: max(4, box.size.width * value / longest))
+                        Capsule().fill(Style.zones[i]).frame(width: value > 0 ? max(4, box.size.width * value / longest) : 0)
                     }
                     .frame(height: 8)
                     Text(Format.duration(value)).font(.caption).monospacedDigit().foregroundStyle(.secondary)

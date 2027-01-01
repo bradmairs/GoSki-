@@ -115,7 +115,7 @@ struct RideDetailView: View {
             let day = loaded.summary.start.formatted(.iso8601.year().month().day())
             let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
             let written = (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil
-            return (Analysis.thinned(loaded.track, limit: 400), Array(runs.prefix(5)), written ? url : nil)
+            return (Analysis.charted(loaded, limit: 400), Array(runs.prefix(5)), written ? url : nil)
         }.value
         (chart, runs, gpx) = result
         ride = loaded
@@ -130,10 +130,11 @@ struct RideDetailView: View {
                 RouteMap(ride: ride, maxPoints: 1500, highlight: selection?.coordinate)
                     .frame(height: AppModel.demoScreen == "charts" ? 200 : 320)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                SpeedLegend(track: ride.track, units: units)
+                SpeedLegend(ride: ride, units: units)
             }
             if !(summary.laps ?? []).isEmpty { section("Laps") { ModeResults(summary: summary) } }
             if !(summary.towRuns ?? []).isEmpty { section("Tow runs") { ModeResults(summary: summary) } }
+            if ride.track.isEmpty { Text("No GPS route was recorded, so there's no map or graph.").font(.footnote).foregroundStyle(.secondary) }
             if chart.count > 1 {
                 RideCharts(points: chart, start: summary.start, units: units, selection: $selection).padding().glassCard()
             }

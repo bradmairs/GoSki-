@@ -33,6 +33,13 @@ final class RideRecorder: NSObject {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var alertExpiry: Date?
     @ObservationIgnored private var isStarting = false
+    #if os(watchOS)
+    /// Shows the finish screen: unlocking the watch mid-ride nearly always means the ride is over.
+    var showsFinish = false
+    /// Water Lock only works with the app on screen and the workout running, so a request waits until both are true.
+    @ObservationIgnored private var wantsWaterLock = false
+    @ObservationIgnored private var isWaterLocked = false
+    #endif
 
     init(health: HealthService) {
         self.health = health
@@ -112,9 +119,34 @@ final class RideRecorder: NSObject {
 
         #if os(watchOS)
         WKInterfaceDevice.current().play(.start)
-        if settings.autoWaterLock { WKInterfaceDevice.current().enableWaterLock() }
+        showsFinish = false
+        isWaterLocked = false
+        wantsWaterLock = settings.autoWaterLock
         #endif
     }
+
+    #if os(watchOS)
+    func lockScreen() {
+        showsFinish = false
+        wantsWaterLock = true
+        updateWaterLock()
+    }
+
+    private func updateWaterLock() {
+        let device = WKInterfaceDevice.current()
+        let isLocked = device.isWaterLockEnabled
+        if isLocked {
+            wantsWaterLock = false
+            showsFinish = false
+        } else if isWaterLocked {
+            // There's no way to be told; only to notice.
+            showsFinish = true
+        } else if wantsWaterLock, errorMessage == nil, health.isSessionRunning, WKApplication.shared().applicationState == .active {
+            device.enableWaterLock()
+        }
+        isWaterLocked = isLocked
+    }
+    #endif
 
     func pause() {
         guard phase == .recording else { return }
@@ -178,8 +210,9 @@ final class RideRecorder: NSObject {
         location.allowsBackgroundLocationUpdates = false
         motion.stopDeviceMotionUpdates()
         alert = nil
-        health.stopSession()
         #if os(watchOS)
+        showsFinish = false
+        wantsWaterLock = false
         WKInterfaceDevice.current().play(.stop)
         #else
         UIApplication.shared.isIdleTimerDisabled = false
@@ -229,6 +262,9 @@ final class RideRecorder: NSObject {
 
     private func tick() {
         guard let engine else { return }
+        #if os(watchOS)
+        updateWaterLock()
+        #endif
         snapshot = engine.snapshot(at: .now)
         onSnapshot(snapshot)
         let new = engine.drainAlerts()

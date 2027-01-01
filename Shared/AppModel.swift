@@ -13,6 +13,8 @@ final class AppModel {
     var errorMessage: String?
     /// A finished ride waiting for the rider to save or discard it.
     var pendingRide: Ride?
+    /// When an unanswered ride saves itself, on the watch: wet fingers shouldn't have to find another button.
+    private(set) var autoSaveAt: Date?
 
     var settings: RideSettings {
         didSet { if settings != oldValue { settingsChanged(from: oldValue) } }
@@ -101,6 +103,11 @@ final class AppModel {
                 settings.shareStarted = .now
                 if Self.demoScreen == "groupride" { recorder.showDemo(settings: settings) }
                 group.showDemo(around: recorder.snapshot.position ?? launch)
+            #if os(watchOS)
+            case "finishride":
+                recorder.showDemo(settings: settings)
+                recorder.showsFinish = true
+            #endif
             case "laps", "tow":
                 settings.mode = Self.demoScreen == "laps" ? .laps : .tow
                 recorder.showDemo(settings: settings)
@@ -128,7 +135,9 @@ final class AppModel {
         setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
         if let pendingRide { checkpoint(pendingRide) }
-        #if os(iOS)
+        #if os(watchOS)
+        if pendingRide != nil { startAutoSave() }
+        #else
         Task {
             guard let ride = pendingRide, ride.summary.activeEnergy == nil,
                   let energy = await health.estimatedEnergy(movingDuration: ride.summary.movingDuration),
@@ -138,7 +147,26 @@ final class AppModel {
         #endif
     }
 
+    #if os(watchOS)
+    /// The workout is kept running until the ride is saved, so this happens even with the wrist down.
+    private func startAutoSave() {
+        delayAutoSave(by: 15)
+        Task {
+            while let time = autoSaveAt {
+                if time <= .now { savePendingRide() }
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+        }
+    }
+
+    /// Gives the rider time to answer a question on screen.
+    func delayAutoSave(by seconds: TimeInterval) {
+        if pendingRide != nil { autoSaveAt = .now.addingTimeInterval(seconds) }
+    }
+    #endif
+
     func savePendingRide() {
+        autoSaveAt = nil
         guard let ride = pendingRide else { return }
         do {
             try store.save(ride)
@@ -207,6 +235,9 @@ final class AppModel {
             pendingRide?.summary.skiID = id
             pendingRide?.summary.craftName = settings[ski: id].name
             if let pendingRide { checkpoint(pendingRide) }
+            #if os(watchOS)
+            delayAutoSave(by: 15)
+            #endif
         } else {
             settings.move(ride, to: id)
         }
@@ -219,6 +250,7 @@ final class AppModel {
     }
 
     func discardPendingRide() {
+        autoSaveAt = nil
         pendingRide = nil
         discardCheckpoint()
         Task { try? await health.endSession(saving: nil) }

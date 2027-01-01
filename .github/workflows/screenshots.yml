@@ -34,7 +34,7 @@ jobs:
             products: Debug-watchsimulator
             device: Apple Watch Series 10 (46mm)
             bundle: com.bradmairs.pwctracker.watchkitapp
-            screens: home live stats nav controls finish logbook summary charts ski skis records conditions laps tow zones slowzone service groupride
+            screens: home live stats nav controls finishride finish logbook summary charts ski skis records conditions laps tow zones slowzone service groupride
     steps:
       - uses: actions/checkout@v5
       - name: Boot simulator

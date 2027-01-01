@@ -8,6 +8,7 @@ struct RideView: View {
     @State private var page = ["stats": 1, "nav": 2, "controls": 3, "laps": 4, "tow": 4, "groupride": 5][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
+        @Bindable var recorder = model.recorder
         TabView(selection: $page) {
             SpeedPage().containerBackground(Style.accent.gradient.opacity(0.35), for: .tabView).tag(0)
             if model.recorder.snapshot.mode != .free {
@@ -21,6 +22,7 @@ struct RideView: View {
             ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView).tag(3)
         }
         .tabViewStyle(.verticalPage)
+        .sheet(isPresented: $recorder.showsFinish) { FinishPanel() }
         .overlay(alignment: .top) {
             if let alert = model.recorder.alert {
                 Text(alert.message)
@@ -165,14 +167,13 @@ private struct NavigationPage: View {
 
 private struct ControlsPage: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmsEnd = false
 
     var body: some View {
         let recorder = model.recorder
         Grid {
             GridRow {
                 control("Overboard", "lifepreserver", Style.danger) { recorder.markOverboard() }
-                control("Lock", "drop.fill", .cyan) { WKInterfaceDevice.current().enableWaterLock() }
+                control("Lock", "drop.fill", .cyan) { recorder.lockScreen() }
             }
             GridRow {
                 if recorder.phase == .paused {
@@ -180,11 +181,8 @@ private struct ControlsPage: View {
                 } else {
                     control("Pause", "pause.fill", .yellow) { recorder.pause() }
                 }
-                control("End", "stop.fill", .orange) { confirmsEnd = true }
+                control("End", "stop.fill", .orange) { recorder.showsFinish = true }
             }
-        }
-        .confirmationDialog("End this ride?", isPresented: $confirmsEnd) {
-            Button("End ride", role: .destructive) { model.endRide() }
         }
     }
 
@@ -199,6 +197,51 @@ private struct ControlsPage: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 14))
         .tint(color.opacity(0.35))
+    }
+}
+
+/// Comes up by itself when the watch is unlocked. One long press ends the ride; a splash or a brush can't.
+struct FinishPanel: View {
+    @Environment(AppModel.self) private var model
+    @State private var isHolding = false
+    private static let hold = 1.2
+
+    var body: some View {
+        let recorder = model.recorder
+        VStack(spacing: 8) {
+            Text(isHolding ? "Keep holding…" : "Hold to finish")
+                .font(.title3.weight(.black))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(alignment: .leading) {
+                    GeometryReader { box in
+                        Style.danger.opacity(0.45)
+                        Style.danger.frame(width: isHolding ? box.size.width : 0)
+                            .animation(isHolding ? .linear(duration: Self.hold) : .snappy, value: isHolding)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .contentShape(Rectangle())
+                // Wet fingers slide, so movement is allowed.
+                .onLongPressGesture(minimumDuration: Self.hold, maximumDistance: 80) {
+                    model.endRide()
+                } onPressingChanged: { isHolding = $0 }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Finish ride")
+                .accessibilityAction { model.endRide() }
+            HStack {
+                Button(recorder.phase == .paused ? "Resume" : "Pause", systemImage: recorder.phase == .paused ? "play.fill" : "pause.fill") {
+                    if recorder.phase == .paused { recorder.resume() } else { recorder.pause() }
+                }
+                Button("Lock", systemImage: "drop.fill") { recorder.lockScreen() }.tint(.cyan)
+            }
+            .labelStyle(.iconOnly)
+        }
+        .task {
+            // Unlocked by accident, or forgotten: protect the screen again.
+            guard AppModel.demoScreen == nil, model.settings.autoWaterLock else { return }
+            try? await Task.sleep(for: .seconds(20))
+            if !Task.isCancelled, recorder.showsFinish, !isHolding, recorder.phase == .recording { recorder.lockScreen() }
+        }
     }
 }
 

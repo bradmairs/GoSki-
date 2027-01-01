@@ -94,7 +94,7 @@ private struct ChartsDemo: View {
             RideCharts(points: points, start: summary.start, units: model.settings.units, selection: $selection)
         }
         .task {
-            points = Analysis.thinned(await model.loadRide(summary.id)?.track ?? [], limit: 150)
+            points = await model.loadRide(summary.id).map { Analysis.charted($0, limit: 150) } ?? []
             if !points.isEmpty { selection = points[points.count / 3] }
         }
     }

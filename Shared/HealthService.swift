@@ -14,7 +14,6 @@ final class HealthService: NSObject {
     #if os(watchOS)
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
-    private var isEnding = false
     #endif
 
     nonisolated static var configuration: HKWorkoutConfiguration {
@@ -77,7 +76,6 @@ final class HealthService: NSObject {
         session.delegate = self
         self.session = session
         self.builder = builder
-        isEnding = false
         session.startActivity(with: date)
         do {
             try await builder.beginCollection(at: date)
@@ -90,11 +88,7 @@ final class HealthService: NSObject {
     func pause() { session?.pause() }
     func resume() { session?.resume() }
 
-    /// Stops the sensors as soon as the ride ends, so an unanswered "Save ride?" doesn't drain the battery.
-    func stopSession() {
-        isEnding = true
-        session?.end()
-    }
+    var isSessionRunning: Bool { session?.state == .running || session?.state == .paused }
 
     /// Ends the workout, saving it to Health when `ride` is given and discarding it otherwise.
     func endSession(saving ride: Ride?) async throws {
@@ -123,7 +117,6 @@ final class HealthService: NSObject {
         _ = try? await builder.finishWorkout()
     }
     #else
-    func stopSession() {}
     func pause() {}
     func resume() {}
 
@@ -176,7 +169,7 @@ extension HealthService: HKWorkoutSessionDelegate {
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
                                     from fromState: HKWorkoutSessionState, date: Date) {
         Task { @MainActor in
-            guard workoutSession === session, !isEnding else { return }
+            guard workoutSession === session else { return }
             // The state now, not the one reported: after a quick pause and resume an old report would undo the newer tap.
             switch workoutSession.state {
             case .paused: onSessionPaused(true)
@@ -189,7 +182,7 @@ extension HealthService: HKWorkoutSessionDelegate {
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Task { @MainActor in
-            if workoutSession === session, !isEnding { onSessionLost() }
+            if workoutSession === session { onSessionLost() }
         }
     }
 }

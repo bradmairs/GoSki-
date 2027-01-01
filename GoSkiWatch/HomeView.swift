@@ -220,7 +220,7 @@ struct SummaryView: View {
         List {
             if let ride, !ride.track.isEmpty {
                 RouteMap(ride: ride, maxPoints: 200, highlight: selection?.coordinate).frame(height: 130).listRowInsets(EdgeInsets())
-                SpeedLegend(track: ride.track, units: model.settings.units)
+                SpeedLegend(ride: ride, units: model.settings.units)
                 if chart.count > 1 {
                     RideCharts(points: chart, start: summary.start, units: model.settings.units, selection: $selection)
                 }
@@ -231,7 +231,7 @@ struct SummaryView: View {
         .navigationTitle(summary.title)
         .task {
             ride = await model.loadRide(summary.id)
-            chart = Analysis.thinned(ride?.track ?? [], limit: 150)
+            chart = ride.map { Analysis.charted($0, limit: 150) } ?? []
         }
     }
 }
@@ -273,11 +273,26 @@ struct FinishView: View {
     var body: some View {
         NavigationStack {
             List {
-                Button("Save ride", systemImage: "checkmark") { model.savePendingRide() }
-                    .foregroundStyle(Style.accent)
+                Button { model.savePendingRide() } label: {
+                    Label {
+                        Text("Save ride")
+                        if let time = model.autoSaveAt {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text("Saves itself in \(max(0, Int(time.timeIntervalSince(context.date).rounded(.up))))")
+                                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "checkmark")
+                    }
+                }
+                .foregroundStyle(Style.accent)
                 RideSkiPicker(ride: summary)
                 StatRows(summary: summary)
-                Button("Discard", systemImage: "trash", role: .destructive) { confirmsDiscard = true }
+                Button("Discard", systemImage: "trash", role: .destructive) {
+                    model.delayAutoSave(by: 30)
+                    confirmsDiscard = true
+                }
             }
             .navigationTitle("Nice ride")
             .confirmationDialog("Discard this ride?", isPresented: $confirmsDiscard) {
