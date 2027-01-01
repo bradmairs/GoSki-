@@ -36,39 +36,49 @@ private struct SpeedPage: View {
     var body: some View {
         let live = model.recorder.snapshot
         let units = model.settings.units
-        VStack(spacing: 2) {
-            HStack {
-                Text(Format.duration(live.elapsed)).foregroundStyle(live.isPaused ? .yellow : .primary)
-                Spacer()
-                if let bpm = live.heartRate {
-                    Label("\(Int(bpm))", systemImage: "heart.fill").foregroundStyle(Style.zones[live.zone ?? 0])
-                }
-            }
-            .font(.headline.monospacedDigit())
-
-            ZStack {
-                SpeedDial(speed: live.speed, topSpeed: live.topSpeed, fullScale: model.settings.craft.maxSpeed, lineWidth: 9)
-                VStack(spacing: -4) {
-                    Text(units.speed(live.speed), format: .number.precision(.fractionLength(0)))
-                        .font(.system(size: 54, weight: .black, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .contentTransition(.numericText(value: live.speed))
-                        .animation(.smooth, value: live.speed)
-                    Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
-                        .font(.caption2.bold())
-                        .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
-                }
-            }
-            .frame(maxHeight: .infinity)
-            HStack {
-                Stat(title: "AVG", value: String(format: "%.1f", units.speed(live.averageSpeed)))
-                Spacer()
-                Stat(title: "MAX", value: String(format: "%.1f", units.speed(live.topSpeed)))
+        ZStack {
+            SpeedDial(speed: live.speed, topSpeed: live.topSpeed, fullScale: model.settings.craft.maxSpeed, lineWidth: 11)
+            VStack(spacing: -6) {
+                Text(units.speed(live.speed), format: .number.precision(.fractionLength(0)))
+                    .font(.system(size: 66, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .contentTransition(.numericText(value: live.speed))
+                    .animation(.smooth, value: live.speed)
+                Text(live.isPaused ? "PAUSED" : live.hasGPS ? units.speedLabel : "NO GPS YET")
+                    .font(.caption.bold())
+                    .foregroundStyle(live.isPaused || !live.hasGPS ? .yellow : Style.accent)
             }
         }
-        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Average and max sit in the corners, heart rate in the dial's open end.
+        .overlay(alignment: .bottom) {
+            HStack(alignment: .bottom) {
+                Stat(title: "AVG", value: String(format: "%.0f", units.speed(live.averageSpeed)))
+                Spacer()
+                if let bpm = live.heartRate {
+                    Label("\(Int(bpm))", systemImage: "heart.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.footnote.bold().monospacedDigit())
+                        .foregroundStyle(Style.zones[live.zone ?? 0])
+                    Spacer()
+                }
+                Stat(title: "MAX", value: String(format: "%.0f", units.speed(live.topSpeed)))
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .overlay(alignment: .topLeading) {
+            // Level with the clock.
+            Text(Format.duration(live.elapsed))
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(live.isPaused ? .yellow : .primary)
+                .padding(.leading, 24)
+                .padding(.top, 20)
+                .ignoresSafeArea()
+        }
     }
 }
 

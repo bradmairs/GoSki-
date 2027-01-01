@@ -83,7 +83,7 @@ private struct StartView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 330)
-        .background(Waves())
+        .background(alignment: .bottom) { Waves().frame(height: 210) }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .glassCard(28)
     }
@@ -132,6 +132,8 @@ struct LiveView: View {
                 }
                 .frame(maxWidth: 340)
                 .aspectRatio(1, contentMode: .fit)
+                // The dial is open at the bottom.
+                .padding(.bottom, -44)
 
                 LazyVGrid(columns: tileColumns, spacing: 10) {
                     Tile(title: "Time", value: Format.duration(live.elapsed))
@@ -168,10 +170,12 @@ struct LiveView: View {
                 if let position = live.position {
                     PositionShareLink(position: position).font(.headline).frame(maxWidth: .infinity, minHeight: 48).glassCard()
                 }
-
-                if !isRemote { controls }
             }
             .padding()
+        }
+        .safeAreaInset(edge: .bottom) {
+            // Always on screen: these matter most when there's no time to scroll.
+            if !isRemote { controls.padding().background(.ultraThinMaterial) }
         }
         .confirmationDialog("End this ride?", isPresented: $confirmsEnd, titleVisibility: .visible) {
             Button("End ride", role: .destructive) { model.endRide() }
@@ -181,7 +185,7 @@ struct LiveView: View {
     private var controls: some View {
         VStack(spacing: 12) {
             Button { model.recorder.markOverboard() } label: {
-                Label("Mark overboard", systemImage: "lifepreserver").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 56)
+                Label("Mark overboard", systemImage: "lifepreserver").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 48)
             }
             .tint(Style.danger)
             HStack {
@@ -189,11 +193,11 @@ struct LiveView: View {
                     model.recorder.phase == .paused ? model.recorder.resume() : model.recorder.pause()
                 } label: {
                     Label(model.recorder.phase == .paused ? "Resume" : "Pause", systemImage: model.recorder.phase == .paused ? "play.fill" : "pause.fill")
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .tint(.gray)
                 Button { confirmsEnd = true } label: {
-                    Label("End", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 48)
+                    Label("End", systemImage: "stop.fill").frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .tint(.orange)
             }
@@ -212,13 +216,19 @@ private struct FinishView: View {
             VStack(spacing: 16) {
                 Text("Nice ride!").font(.largeTitle.bold())
                 SummaryTiles(summary: summary)
-                Button { model.savePendingRide() } label: {
-                    Text("Save ride").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(BrandButtonStyle())
-                Button("Discard", role: .destructive) { confirmsDiscard = true }
             }
             .padding()
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 16) {
+                Button("Discard", role: .destructive) { confirmsDiscard = true }
+                Button { model.savePendingRide() } label: {
+                    Text("Save ride").font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(BrandButtonStyle())
+            }
+            .padding()
+            .background(.ultraThinMaterial)
         }
         .confirmationDialog("Discard this ride?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.discardPendingRide() }

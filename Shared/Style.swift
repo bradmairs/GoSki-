@@ -21,6 +21,11 @@ struct RouteMap: View {
     private let fastest: CLLocationCoordinate2D?
     private let highlight: CLLocationCoordinate2D?
     private let jumps: [Jump]
+    #if os(watchOS)
+    private let markerSize: CGFloat = 12
+    #else
+    private let markerSize: CGFloat = 20
+    #endif
     private let waypoints: [Waypoint]
 
     /// `highlight` is the moment picked on the charts.
@@ -30,7 +35,12 @@ struct RouteMap: View {
         let track = Analysis.thinned(ride.track, limit: maxPoints)
         sections = Analysis.colouredSections(track, buckets: Style.speeds.count).map { ($0.bucket, $0.points.map(\.location)) }
         start = ride.track.first?.coordinate.location
+        #if os(watchOS)
+        // They would hide the route on a map this small.
+        jumps = []
+        #else
         jumps = ride.summary.jumps
+        #endif
         waypoints = ride.summary.waypoints
     }
 
@@ -41,22 +51,24 @@ struct RouteMap: View {
                     .stroke(Style.speeds[sections[i].bucket], style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             }
             if let start {
-                Marker("Launch", systemImage: "flag.fill", coordinate: start).tint(.green)
+                Annotation("", coordinate: start) {
+                    Image(systemName: "flag.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, .green).accessibilityLabel("Launch")
+                }
             }
             if let fastest {
                 Annotation("", coordinate: fastest) {
-                    Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.white, Style.danger).accessibilityLabel("Fastest point")
+                    Image(systemName: "bolt.circle.fill").font(.system(size: markerSize)).foregroundStyle(.white, Style.danger).accessibilityLabel("Fastest point")
                 }
             }
             if let highlight {
                 Annotation("", coordinate: highlight) {
-                    Circle().fill(.white).stroke(Style.deep, lineWidth: 3).frame(width: 18, height: 18).accessibilityHidden(true)
+                    Circle().fill(.white).stroke(Style.deep, lineWidth: 3).frame(width: markerSize, height: markerSize).accessibilityHidden(true)
                 }
             }
             ForEach(jumps.indices, id: \.self) { i in
                 if let place = jumps[i].coordinate {
                     Annotation("", coordinate: place.location) {
-                        Image(systemName: "arrow.up.circle.fill")
+                        Image(systemName: "arrow.up.circle.fill").font(.system(size: markerSize * 0.7))
                             .foregroundStyle(.white, .purple)
                             .accessibilityLabel("Jump")
                     }

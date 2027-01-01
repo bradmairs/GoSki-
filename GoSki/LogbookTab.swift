@@ -185,11 +185,11 @@ struct SummaryTiles: View {
     var body: some View {
         let units = model.settings.units
         LazyVGrid(columns: tileColumns, spacing: 10) {
-            Tile(title: "Top speed", value: units.speedText(summary.topSpeed), color: Style.accent)
+            Tile(title: "Max speed", value: units.speedText(summary.topSpeed), color: Style.accent)
             Tile(title: "Distance", value: units.distanceText(summary.distance))
             Tile(title: "Ride time", value: Format.duration(summary.activeDuration))
             Tile(title: "Moving", value: Format.duration(summary.movingDuration))
-            Tile(title: "Avg moving", value: units.speedText(summary.averageMovingSpeed))
+            Tile(title: "Avg speed", value: units.speedText(summary.averageMovingSpeed))
             Tile(title: "Best 10 s", value: units.speedText(summary.bestTenSeconds))
             ForEach(model.settings.launchTargets, id: \.self) { target in
                 if let launch = summary.bestLaunch(to: target) {

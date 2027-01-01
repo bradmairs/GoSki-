@@ -9,26 +9,29 @@ struct RecordsTab: View {
         let bests = PersonalBests(model.rides, units: units)
         NavigationStack {
             List {
-                if bests.rideCount > 0 {
-                    Section("All time") {
-                        LabeledContent("Rides", value: "\(bests.rideCount)")
-                        LabeledContent("Distance", value: units.distanceText(bests.totalDistance))
-                        LabeledContent("Time on the water", value: Format.duration(bests.totalDuration))
-                        LabeledContent("Jumps", value: "\(bests.totalJumps)")
-                    }
-                    Section("Personal bests") {
-                        record("Top speed", "gauge.with.needle", bests.topSpeed) { units.speedText($0.topSpeed) }
-                        record("Fastest 10 seconds", "stopwatch", bests.bestTenSeconds) { units.speedText($0.bestTenSeconds) }
-                        ForEach(bests.bestLaunches, id: \.target) { best in
-                            record("0–\(Int(units.speed(best.target).rounded())) \(units.speedLabel)", "bolt.fill", best.ride) { _ in
-                                String(format: "%.1f s", best.launch.duration)
-                            }
+                Group {
+                    if bests.rideCount > 0 {
+                        Section("All time") {
+                            LabeledContent("Rides", value: "\(bests.rideCount)")
+                            LabeledContent("Distance", value: units.distanceText(bests.totalDistance))
+                            LabeledContent("Time on the water", value: Format.duration(bests.totalDuration))
+                            LabeledContent("Jumps", value: "\(bests.totalJumps)")
                         }
-                        record("Longest ride", "point.topleft.down.to.point.bottomright.curvepath", bests.longestRide) { units.distanceText($0.distance) }
-                        record("Biggest air", "arrow.up", bests.longestJump) { String(format: "%.1f s", $0.longestJump?.airtime ?? 0) }
-                        record("Hardest turn", "arrow.triangle.turn.up.right.diamond", bests.hardestTurn) { String(format: "%.1f g", $0.hardestTurn?.peakLateralG ?? 0) }
+                        Section("Personal bests") {
+                            record("Top speed", "gauge.with.needle", bests.topSpeed) { units.speedText($0.topSpeed) }
+                            record("Fastest 10 seconds", "stopwatch", bests.bestTenSeconds) { units.speedText($0.bestTenSeconds) }
+                            ForEach(bests.bestLaunches, id: \.target) { best in
+                                record("0–\(Int(units.speed(best.target).rounded())) \(units.speedLabel)", "bolt.fill", best.ride) { _ in
+                                    String(format: "%.1f s", best.launch.duration)
+                                }
+                            }
+                            record("Longest ride", "point.topleft.down.to.point.bottomright.curvepath", bests.longestRide) { units.distanceText($0.distance) }
+                            record("Biggest air", "arrow.up", bests.longestJump) { String(format: "%.1f s", $0.longestJump?.airtime ?? 0) }
+                            record("Hardest turn", "arrow.triangle.turn.up.right.diamond", bests.hardestTurn) { String(format: "%.1f g", $0.hardestTurn?.peakLateralG ?? 0) }
+                        }
                     }
                 }
+                .listRowBackground(Color.white.opacity(0.06))
             }
             .overlay {
                 if bests.rideCount == 0 { ContentUnavailableView("No records yet", systemImage: "trophy", description: Text("Go set some.")) }
