@@ -19,7 +19,7 @@ struct RideTab: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(OceanBackground())
-            .navigationTitle(model.recorder.isActive ? "Riding" : model.watchLive != nil ? "Live from Apple Watch" : "GoSki")
+            .navigationTitle(model.recorder.isActive ? "Riding" : model.watchLive != nil ? "Live from Apple Watch" : "PWC Tracker")
             .navigationBarTitleDisplayMode(model.recorder.isActive || model.watchLive != nil ? .inline : .large)
         }
     }
@@ -94,7 +94,7 @@ private struct StartView: View {
             do {
                 try await action()
             } catch {
-                model.errorMessage = "Couldn't reach your Apple Watch. You can start the ride from GoSki on the watch itself. (\(error.localizedDescription))"
+                model.errorMessage = "Couldn't reach your Apple Watch. You can start the ride from PWC Tracker on the watch itself. (\(error.localizedDescription))"
             }
             isStarting = false
         }
@@ -136,7 +136,8 @@ struct LiveView: View {
                 LazyVGrid(columns: tileColumns, spacing: 10) {
                     Tile(title: "Time", value: Format.duration(live.elapsed))
                     Tile(title: "Distance", value: units.distanceText(live.distance))
-                    Tile(title: "Top speed", value: units.speedText(live.topSpeed))
+                    Tile(title: "Max speed", value: units.speedText(live.topSpeed))
+                    Tile(title: "Average speed", value: units.speedText(live.averageSpeed))
                     if let bpm = live.heartRate { Tile(title: "Heart rate", value: "\(Int(bpm)) bpm", color: Style.zones[live.zone ?? 0]) }
                     Tile(title: "Jumps", value: "\(live.jumpCount)")
                     Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")

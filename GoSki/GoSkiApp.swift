@@ -18,7 +18,7 @@ struct GoSkiApp: App {
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "records": 2, "garage": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "charts": 1, "records": 2, "garage": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
@@ -29,12 +29,12 @@ struct ContentView: View {
             RecordsTab().tabItem { Label("Records", systemImage: "trophy.fill") }.tag(2)
             SettingsTab().tabItem { Label("Garage", systemImage: "wrench.and.screwdriver.fill") }.tag(3)
         }
-        .alert("GoSki", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
+        .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(recorder.errorMessage ?? "")
         }
-        .alert("GoSki", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+        .alert("PWC Tracker", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")

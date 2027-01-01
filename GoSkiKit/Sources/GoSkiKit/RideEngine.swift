@@ -196,6 +196,7 @@ public final class RideEngine {
         s.isPaused = isPaused
         s.elapsed = elapsed(at: time)
         s.topSpeed = summary.topSpeed
+        s.averageSpeed = summary.averageMovingSpeed
         s.distance = summary.distance
         s.activeEnergy = summary.activeEnergy
         s.jumpCount = summary.jumps.count

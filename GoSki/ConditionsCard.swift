@@ -1,24 +1,20 @@
-import CoreLocation
 import GoSkiKit
 import SwiftUI
 
-/// Fetched only when asked, because it sends an approximate location to Open-Meteo.
 struct ConditionsCard: View {
-    private enum Phase { case idle, loading, loaded(Conditions, Date?), failed(String) }
-
     @Environment(AppModel.self) private var model
-    @State private var phase = Phase.idle
+    @State private var loader = ConditionsLoader()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            switch phase {
+            switch loader.phase {
             case .idle:
-                Button("Check wind and waves", systemImage: "wind") { load() }
+                Button("Check wind and waves", systemImage: "wind") { loader.load(using: model.recorder) }
             case .loading:
                 ProgressView("Checking conditions…")
             case .failed(let message):
                 Text(message).foregroundStyle(.secondary)
-                Button("Try again") { load() }
+                Button("Try again") { loader.load(using: model.recorder) }
             case .loaded(let conditions, let sunset):
                 details(conditions, sunset: sunset)
             }
@@ -35,7 +31,7 @@ struct ConditionsCard: View {
             Text(c.rating.rawValue).font(.headline)
                 .foregroundStyle(c.rating == .good ? .green : c.rating == .caution ? .yellow : Style.danger)
             Spacer()
-            Button("Refresh", systemImage: "arrow.clockwise") { load() }.labelStyle(.iconOnly)
+            Button("Refresh", systemImage: "arrow.clockwise") { loader.load(using: model.recorder) }.labelStyle(.iconOnly)
         }
         LazyVGrid(columns: tileColumns, spacing: 10) {
             Tile(title: "Wind \(c.windDirection.map(Angle.compassPoint) ?? "")", value: units.speedText(c.windSpeed))
@@ -52,43 +48,5 @@ struct ConditionsCard: View {
 
     private func temperature(_ celsius: Double) -> String {
         Measurement(value: celsius, unit: UnitTemperature.celsius).formatted(.measurement(width: .abbreviated, numberFormatStyle: .number.precision(.fractionLength(0))))
-    }
-
-    private func load() {
-        phase = .loading
-        model.recorder.requestLocationPermission()
-        Task {
-            do {
-                let place = try await currentPlace()
-                let urls = Conditions.urls(near: place)
-                async let marine = try? URLSession.shared.data(from: urls.marine).0
-                let weather = try await URLSession.shared.data(from: urls.weather).0
-                phase = .loaded(try Conditions(weather: weather, marine: await marine), Sun.nextSunset(after: .now, at: place))
-            } catch is LocationError {
-                phase = .failed("GoSki needs your location to look up local conditions.")
-            } catch {
-                phase = .failed("Couldn't load conditions.")
-            }
-        }
-    }
-
-    private struct LocationError: Error {}
-
-    private func currentPlace() async throws -> Coordinate {
-        try await withThrowingTaskGroup(of: Coordinate.self) { group in
-            group.addTask {
-                for try await update in CLLocationUpdate.liveUpdates() {
-                    if let c = update.location?.coordinate { return Coordinate(latitude: c.latitude, longitude: c.longitude) }
-                }
-                throw LocationError()
-            }
-            group.addTask {
-                try await Task.sleep(for: .seconds(20))
-                throw LocationError()
-            }
-            defer { group.cancelAll() }
-            guard let place = try await group.next() else { throw LocationError() }
-            return place
-        }
     }
 }

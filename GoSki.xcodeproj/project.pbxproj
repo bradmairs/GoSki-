@@ -262,12 +262,12 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSki-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PWC Tracker reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -277,7 +277,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -297,20 +297,20 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki shows your heart rate and calories while you ride.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.goski;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PWC Tracker shows your heart rate and calories while you ride, and can use your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.pwctracker;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -332,12 +332,12 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSki-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PWC Tracker reads your activity rings, your weight to estimate calories, and your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -347,7 +347,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -428,20 +428,20 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/GoSkiWatch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = GoSki;
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GoSki shows your heart rate and calories while you ride.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GoSki saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "GoSki uses your location to record your route, speed and distance, and to guide you back to launch.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "GoSki uses motion sensors to detect jumps, impacts and G-force.";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.goski;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PWC Tracker shows your heart rate and calories while you ride, and can use your date of birth to estimate your maximum heart rate.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.bradmairs.pwctracker;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.goski.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;

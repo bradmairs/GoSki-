@@ -48,13 +48,28 @@ struct HomeView: View {
                     }
                 }
                 NavigationLink {
+                    RecordsView()
+                } label: {
+                    Label("Records", systemImage: "trophy.fill")
+                }
+                NavigationLink {
+                    ConditionsView()
+                } label: {
+                    Label("Wind & waves", systemImage: "wind")
+                }
+                NavigationLink {
+                    SkiView()
+                } label: {
+                    Label("My ski", systemImage: "wrench.and.screwdriver.fill")
+                }
+                NavigationLink {
                     SettingsView()
                 } label: {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
             }
             .containerBackground(Style.accent.gradient.opacity(0.35), for: .navigation)
-            .navigationTitle("GoSki")
+            .navigationTitle("PWC Tracker")
         }
     }
 }
@@ -100,6 +115,15 @@ struct SettingsView: View {
             }
             Stepper(value: $model.settings.maxHeartRate, in: 120...220, step: 1) {
                 Text("Max HR \(Int(model.settings.maxHeartRate))")
+            }
+            Button("Max HR from my age") {
+                Task {
+                    if let estimate = await model.health.maxHeartRateFromAge() {
+                        model.settings.maxHeartRate = estimate
+                    } else {
+                        model.errorMessage = "Health didn't share a date of birth."
+                    }
+                }
             }
             Toggle("High heart rate alert", isOn: $model.settings.highHeartRateAlert)
             Toggle("Fuel alerts", isOn: $model.settings.fuelAlerts)
@@ -148,16 +172,25 @@ struct SummaryView: View {
     @Environment(AppModel.self) private var model
     let summary: RideSummary
     @State private var ride: Ride?
+    @State private var chart: [TrackPoint] = []
+    @State private var selection: TrackPoint?
 
     var body: some View {
         List {
             if let ride, !ride.track.isEmpty {
-                RouteMap(ride: ride, maxPoints: 200).frame(height: 130).listRowInsets(EdgeInsets())
+                RouteMap(ride: ride, maxPoints: 200, highlight: selection?.coordinate).frame(height: 130).listRowInsets(EdgeInsets())
+                SpeedLegend(track: ride.track, units: model.settings.units)
+                if chart.count > 1 {
+                    RideCharts(points: chart, start: summary.start, units: model.settings.units, selection: $selection)
+                }
             }
             StatRows(summary: summary)
         }
         .navigationTitle(summary.title)
-        .task { ride = await model.loadRide(summary.id) }
+        .task {
+            ride = await model.loadRide(summary.id)
+            chart = Analysis.thinned(ride?.track ?? [], limit: 150)
+        }
     }
 }
 
@@ -167,10 +200,10 @@ struct StatRows: View {
 
     var body: some View {
         let units = model.settings.units
-        LabeledContent("Top speed", value: units.speedText(summary.topSpeed))
+        LabeledContent("Max speed", value: units.speedText(summary.topSpeed))
         LabeledContent("Distance", value: units.distanceText(summary.distance))
         LabeledContent("Time", value: Format.duration(summary.activeDuration))
-        LabeledContent("Avg moving", value: units.speedText(summary.averageMovingSpeed))
+        LabeledContent("Avg speed", value: units.speedText(summary.averageMovingSpeed))
         LabeledContent("Jumps", value: "\(summary.jumps.count)")
         if let jump = summary.longestJump { LabeledContent("Best air", value: String(format: "%.1f s", jump.airtime)) }
         LabeledContent("Turns / donuts", value: "\(summary.turns.count) / \(summary.donuts)")

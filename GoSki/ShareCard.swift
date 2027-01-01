@@ -28,7 +28,7 @@ struct ShareCard: View {
         let s = ride.summary
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("GoSki", systemImage: "water.waves").font(.headline).foregroundStyle(Style.accent)
+                Label("PWC Tracker", systemImage: "water.waves").font(.headline).foregroundStyle(Style.accent)
                 Spacer()
                 Text(s.start, format: .dateTime.day().month().year()).font(.subheadline).opacity(0.7)
             }

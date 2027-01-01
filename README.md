@@ -1,11 +1,13 @@
-# GoSki
+# PWC Tracker
 
-A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the phone on shore: the watch app records, stores and shows rides on its own.
+A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the phone on shore: the watch app does everything from ski setup to ride graphs on its own.
+
+The Xcode project, targets and folders keep the original working name, GoSki.
 
 ## What it does
 
 **While you ride**
-- Speed dial, top speed, distance, time, heart rate and zone
+- Current, max and average speed, distance, time, heart rate and zone
 - Jump detection with airtime, estimated height and landing G
 - Turns, donuts, lateral G, and 0–30 / 0–50 mph launch times (or the km/h and knot equivalents)
 - Arrow and distance back to launch
@@ -16,7 +18,9 @@ A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the ph
 - Water Lock when the ride starts, so spray can't press buttons
 
 **Afterwards**
-- Speed-coloured route map, speed and heart rate charts, zones, fastest runs, biggest jumps
+- Route map coloured from the ride's slowest speed (blue) to its fastest (red)
+- Speed and heart rate graphs on one shared time axis; touch a moment to see it on both and on the map
+- Heart rate zones, fastest runs, biggest jumps
 - Logbook and personal records
 - Share a ride card (route shape only, no map) or a GPX file
 
@@ -24,9 +28,9 @@ A jet ski tracker for Apple Watch and iPhone. Use both together, or leave the ph
 - Rides are saved as Water Sports workouts with route, speed, calories and, from the watch, heart rate
 - iPhone start screen shows today's Activity rings
 - Max heart rate can be estimated from your age; iPhone-recorded rides estimate calories from your weight
-- "Hey Siri, start a ride in GoSki", also in Shortcuts
+- "Hey Siri, start a ride in PWC Tracker", also in Shortcuts
 
-**Before you launch:** wind, gusts, waves and water temperature on the iPhone, fetched only when you tap.
+**Before you launch:** wind, gusts, waves and water temperature, fetched only when you tap.
 
 ## Run it
 
@@ -53,5 +57,5 @@ New files added to these folders are picked up by Xcode automatically.
 
 - Jump, fall and turn thresholds (`Detectors.swift`) come from physics and simulated rides. They need tuning with real ones.
 - Fuel is an estimate from speed. It doesn't read the ski's gauge.
-- GoSki marks positions; it does not call for help. It is not safety equipment.
+- PWC Tracker marks positions; it does not call for help. It is not safety equipment.
 - Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent. Get a paid plan or switch to WeatherKit before charging for the app.

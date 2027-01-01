@@ -18,10 +18,15 @@ extension Coordinate {
 struct RouteMap: View {
     private let sections: [(bucket: Int, points: [CLLocationCoordinate2D])]
     private let start: CLLocationCoordinate2D?
+    private let fastest: CLLocationCoordinate2D?
+    private let highlight: CLLocationCoordinate2D?
     private let jumps: [Jump]
     private let waypoints: [Waypoint]
 
-    init(ride: Ride, maxPoints: Int) {
+    /// `highlight` is the moment picked on the charts.
+    init(ride: Ride, maxPoints: Int, highlight: Coordinate? = nil) {
+        self.highlight = highlight?.location
+        fastest = ride.track.max { $0.speed < $1.speed }?.coordinate.location
         let track = Analysis.thinned(ride.track, limit: maxPoints)
         sections = Analysis.colouredSections(track, buckets: Style.speeds.count).map { ($0.bucket, $0.points.map(\.location)) }
         start = ride.track.first?.coordinate.location
@@ -37,6 +42,16 @@ struct RouteMap: View {
             }
             if let start {
                 Marker("Launch", systemImage: "flag.fill", coordinate: start).tint(.green)
+            }
+            if let fastest {
+                Annotation("", coordinate: fastest) {
+                    Image(systemName: "bolt.circle.fill").font(.title3).foregroundStyle(.white, Style.danger).accessibilityLabel("Fastest point")
+                }
+            }
+            if let highlight {
+                Annotation("", coordinate: highlight) {
+                    Circle().fill(.white).stroke(Style.deep, lineWidth: 3).frame(width: 18, height: 18).accessibilityHidden(true)
+                }
             }
             ForEach(jumps.indices, id: \.self) { i in
                 if let place = jumps[i].coordinate {

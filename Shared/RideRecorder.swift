@@ -63,7 +63,7 @@ final class RideRecorder: NSObject {
         defer { isStarting = false }
 
         guard ![.denied, .restricted].contains(location.authorizationStatus) else {
-            errorMessage = "GoSki needs location access to track your ride. Turn it on in Settings › Privacy › Location Services."
+            errorMessage = "PWC Tracker needs location access to track your ride. Turn it on in Settings › Privacy › Location Services."
             return
         }
         requestLocationPermission()

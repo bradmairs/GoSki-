@@ -23,7 +23,7 @@ struct HealthCard: View {
                                 goal("Exercise", activity.appleExerciseTime, activity.exerciseTimeGoal ?? HKQuantity(unit: .minute(), doubleValue: 30), .minute(), "min", .green)
                                 goal("Stand", activity.appleStandHours, activity.standHoursGoal ?? HKQuantity(unit: .count(), doubleValue: 12), .count(), "h", .cyan)
                             } else {
-                                Text("No activity to show yet. If this stays empty, check GoSki's access in the Health app.")
+                                Text("No activity to show yet. If this stays empty, check PWC Tracker's access in the Health app.")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                         }

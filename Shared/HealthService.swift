@@ -26,18 +26,26 @@ final class HealthService: NSObject {
         let energy = HKQuantityType(.activeEnergyBurned)
         let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), energy]
         #if os(watchOS)
-        let read: Set<HKObjectType> = [HKQuantityType(.heartRate), energy]
+        let read: Set<HKObjectType> = [HKQuantityType(.heartRate), energy, HKCharacteristicType(.dateOfBirth)]
         #else
         let read: Set<HKObjectType> = [HKObjectType.activitySummaryType(), HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth)]
         #endif
         try? await store.requestAuthorization(toShare: share, read: read)
     }
 
+    /// Age-based maximum heart rate, if Health knows the rider's date of birth.
+    func maxHeartRateFromAge() async -> Double? {
+        await requestAuthorization()
+        guard let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth),
+              let age = Calendar.current.dateComponents([.year], from: date, to: .now).year, (5...110).contains(age) else { return nil }
+        return HeartRateZones.estimatedMax(age: age)
+    }
+
     /// Shown with the workout in the Fitness and Health apps.
     private func metadata(for ride: Ride) -> [String: Any] {
         let metresPerSecond = HKUnit.meter().unitDivided(by: .second())
         return [
-            HKMetadataKeyWorkoutBrandName: "GoSki",
+            HKMetadataKeyWorkoutBrandName: "PWC Tracker",
             HKMetadataKeyIndoorWorkout: false,
             HKMetadataKeyAverageSpeed: HKQuantity(unit: metresPerSecond, doubleValue: ride.summary.averageMovingSpeed),
             HKMetadataKeyMaximumSpeed: HKQuantity(unit: metresPerSecond, doubleValue: ride.summary.topSpeed),
@@ -142,15 +150,7 @@ final class HealthService: NSObject {
         return Energy.jetSkiing(kilograms: sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), duration: movingDuration)
     }
 
-    /// Age-based maximum heart rate, if Health knows the rider's date of birth.
-    func maxHeartRateFromAge() async -> Double? {
-        await requestAuthorization()
-        guard let birth = try? store.dateOfBirthComponents(), let date = Calendar.current.date(from: birth),
-              let age = Calendar.current.dateComponents([.year], from: date, to: .now).year, (5...110).contains(age) else { return nil }
-        return HeartRateZones.estimatedMax(age: age)
-    }
-
-    /// Opens GoSki on the paired watch and has it start recording.
+    /// Opens PWC Tracker on the paired watch and has it start recording.
     func startOnWatch() async throws {
         await requestAuthorization()
         try await store.startWatchApp(toHandle: Self.configuration)

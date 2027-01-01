@@ -1,6 +1,6 @@
 import AppIntents
 
-/// "Hey Siri, start a ride in GoSki". Also available to Shortcuts and, through a shortcut, the Action button.
+/// "Hey Siri, start a ride in PWC Tracker". Also available to Shortcuts and, through a shortcut, the Action button.
 struct StartRideIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Ride"
     static let description = IntentDescription("Starts recording a jet ski ride on this device.")

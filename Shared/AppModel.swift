@@ -111,7 +111,7 @@ final class AppModel {
             do {
                 try await health.endSession(saving: ride)
             } catch {
-                errorMessage = "The ride is saved in GoSki, but not in Health: \(error.localizedDescription)"
+                errorMessage = "The ride is saved in PWC Tracker, but not in Health: \(error.localizedDescription)"
             }
         }
     }

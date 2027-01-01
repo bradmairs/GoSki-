@@ -41,7 +41,7 @@ struct SettingsTab: View {
                 } header: {
                     Text("Alerts")
                 } footer: {
-                    Text("Alerts and overboard marks are aids, not safety equipment. GoSki does not call for help. Wear your life jacket and kill-switch lanyard.")
+                    Text("Alerts and overboard marks are aids, not safety equipment. PWC Tracker does not call for help. Wear your life jacket and kill-switch lanyard.")
                 }
 
                 Section("Heart rate") {
@@ -51,7 +51,7 @@ struct SettingsTab: View {
                             if let estimate = await model.health.maxHeartRateFromAge() {
                                 model.settings.maxHeartRate = estimate
                             } else {
-                                model.errorMessage = "Health didn't share a date of birth. Add it in the Health app, or check GoSki's access there."
+                                model.errorMessage = "Health didn't share a date of birth. Add it in the Health app, or check PWC Tracker's access there."
                             }
                         }
                     }

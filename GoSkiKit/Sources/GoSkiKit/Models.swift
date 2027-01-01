@@ -177,6 +177,8 @@ public struct LiveSnapshot: Codable, Sendable {
     public var elapsed: TimeInterval = 0
     public var speed: Double = 0
     public var topSpeed: Double = 0
+    /// Average while moving, so idling doesn't drag it down.
+    public var averageSpeed: Double = 0
     public var distance: Double = 0
     public var heartRate: Double?
     public var zone: Int?

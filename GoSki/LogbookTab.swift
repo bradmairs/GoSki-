@@ -1,10 +1,9 @@
-import Charts
 import GoSkiKit
 import SwiftUI
 
 struct LogbookTab: View {
     @Environment(AppModel.self) private var model
-    @State private var path = AppModel.demoScreen == "detail" ? AppModel.shared.rides.prefix(1).map(\.id) : []
+    @State private var path = ["detail", "charts"].contains(AppModel.demoScreen) ? AppModel.shared.rides.prefix(1).map(\.id) : []
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -58,6 +57,7 @@ struct RideDetailView: View {
     @State private var ride: Ride?
     @State private var chart: [TrackPoint] = []
     @State private var runs: [SpeedRun] = []
+    @State private var selection: TrackPoint?
     @State private var gpx: URL?
     @State private var failed = false
     @State private var isEditing = false
@@ -106,12 +106,13 @@ struct RideDetailView: View {
         let result = await Task.detached { () -> ([TrackPoint], [SpeedRun], URL?) in
             let runs = Analysis.speedRuns(loaded.track, threshold: max(8, loaded.summary.topSpeed * 0.7))
             let day = loaded.summary.start.formatted(.iso8601.year().month().day())
-            let url = FileManager.default.temporaryDirectory.appending(path: "GoSki-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
+            let url = FileManager.default.temporaryDirectory.appending(path: "PWC-Tracker-\(day)-\(loaded.id.uuidString.prefix(4)).gpx")
             let written = (try? GPX.export(loaded).write(to: url, atomically: true, encoding: .utf8)) != nil
             return (Analysis.thinned(loaded.track, limit: 400), Array(runs.prefix(5)), written ? url : nil)
         }.value
         (chart, runs, gpx) = result
         ride = loaded
+        if AppModel.demoScreen == "charts" { selection = chart[chart.count / 3] }
     }
 
     private func content(_ ride: Ride) -> some View {
@@ -119,23 +120,18 @@ struct RideDetailView: View {
         let summary = ride.summary
         return VStack(alignment: .leading, spacing: 20) {
             if !ride.track.isEmpty {
-                RouteMap(ride: ride, maxPoints: 1500)
-                    .frame(height: 320)
+                RouteMap(ride: ride, maxPoints: 1500, highlight: selection?.coordinate)
+                    .frame(height: AppModel.demoScreen == "charts" ? 200 : 320)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
-                SpeedLegend(top: ride.track.map(\.speed).max() ?? 0, units: units)
+                SpeedLegend(track: ride.track, units: units)
+            }
+            if chart.count > 1 {
+                RideCharts(points: chart, start: summary.start, units: units, selection: $selection).padding().glassCard()
             }
             if !summary.notes.isEmpty { Text(summary.notes) }
             SummaryTiles(summary: summary)
 
-            if chart.count > 1 {
-                section("Speed (\(units.speedLabel))") {
-                    TrackChart(points: chart, color: Style.accent) { units.speed($0.speed) }
-                }
-            }
-            if chart.contains(where: { $0.heartRate != nil }) {
-                section("Heart rate (bpm)") {
-                    TrackChart(points: chart.filter { $0.heartRate != nil }, color: .red) { $0.heartRate ?? 0 }
-                }
+            if summary.averageHeartRate != nil {
                 section("Heart rate zones") { ZoneBars(seconds: summary.zoneSeconds) }
             }
             if !runs.isEmpty {
@@ -179,40 +175,6 @@ struct RideDetailView: View {
             Text(detail).foregroundStyle(.secondary)
         }
         .font(.subheadline.monospacedDigit())
-    }
-}
-
-private struct TrackChart: View {
-    let points: [TrackPoint]
-    let color: Color
-    let value: (TrackPoint) -> Double
-
-    var body: some View {
-        Chart(points, id: \.time) { point in
-            LineMark(x: .value("Time", point.time), y: .value("Value", value(point)), series: .value("Segment", point.segment))
-                .foregroundStyle(color)
-                .interpolationMethod(.monotone)
-            AreaMark(x: .value("Time", point.time), y: .value("Value", value(point)), series: .value("Segment", point.segment), stacking: .unstacked)
-                .foregroundStyle(LinearGradient(colors: [color.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom))
-                .interpolationMethod(.monotone)
-        }
-        .frame(height: 160)
-    }
-}
-
-private struct SpeedLegend: View {
-    let top: Double
-    let units: UnitSystem
-
-    var body: some View {
-        HStack {
-            Text("0")
-            LinearGradient(colors: Style.speeds, startPoint: .leading, endPoint: .trailing).frame(height: 6).clipShape(Capsule())
-            Text("\(Int(units.speed(top).rounded())) \(units.speedLabel)")
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityHidden(true)
     }
 }
 

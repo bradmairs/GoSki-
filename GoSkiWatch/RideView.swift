@@ -63,9 +63,9 @@ private struct SpeedPage: View {
             }
             .frame(maxHeight: .infinity)
             HStack {
-                Stat(title: "TOP", value: String(format: "%.1f", units.speed(live.topSpeed)))
+                Stat(title: "AVG", value: String(format: "%.1f", units.speed(live.averageSpeed)))
                 Spacer()
-                Stat(title: units.distanceLabel.uppercased(), value: String(format: "%.2f", units.distance(live.distance)))
+                Stat(title: "MAX", value: String(format: "%.1f", units.speed(live.topSpeed)))
             }
         }
         .padding(.horizontal, 6)
@@ -77,7 +77,12 @@ private struct StatsPage: View {
 
     var body: some View {
         let live = model.recorder.snapshot
-        Grid(horizontalSpacing: 12, verticalSpacing: 10) {
+        let units = model.settings.units
+        Grid(horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Stat(title: units.distanceLabel.uppercased(), value: String(format: "%.2f", units.distance(live.distance)))
+                Stat(title: "KCAL", value: live.activeEnergy.map { "\(Int($0))" } ?? "–")
+            }
             GridRow {
                 Stat(title: "JUMPS", value: "\(live.jumpCount)")
                 Stat(title: "LAST AIR", value: live.lastJump.map { String(format: "%.1fs", $0.airtime) } ?? "–")
@@ -88,7 +93,7 @@ private struct StatsPage: View {
             }
             GridRow {
                 Stat(title: "MAX G", value: String(format: "%.1f", live.maxG))
-                Stat(title: "KCAL", value: live.activeEnergy.map { "\(Int($0))" } ?? "–")
+                Stat(title: "FUEL", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
             }
         }
         .frame(maxWidth: .infinity)

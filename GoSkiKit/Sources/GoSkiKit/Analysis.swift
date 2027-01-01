@@ -101,12 +101,25 @@ public enum Analysis {
         }.map(\.element)
     }
 
-    /// Track split into runs of similar speed, for drawing a coloured route. `bucket` is 0..<buckets.
+    /// The point recorded closest to `time`. `points` must be in time order.
+    public static func nearest(in points: [TrackPoint], to time: Date) -> TrackPoint? {
+        var (low, high) = (0, points.count)
+        while low < high {
+            let middle = (low + high) / 2
+            if points[middle].time < time { low = middle + 1 } else { high = middle }
+        }
+        let candidates = [low - 1, low].filter(points.indices.contains).map { points[$0] }
+        return candidates.min { abs($0.time.timeIntervalSince(time)) < abs($1.time.timeIntervalSince(time)) }
+    }
+
+    /// Track split into runs of similar speed, for drawing a coloured route.
+    /// `bucket` is 0..<buckets, spread evenly from the ride's slowest speed to its fastest.
     public static func colouredSections(_ track: [TrackPoint], buckets: Int) -> [(bucket: Int, points: [Coordinate])] {
-        let top = max(1, track.map(\.speed).max() ?? 1)
+        let slowest = track.map(\.speed).min() ?? 0
+        let range = max(0.1, (track.map(\.speed).max() ?? 0) - slowest)
         var sections: [(bucket: Int, points: [Coordinate])] = []
         for i in track.indices.dropFirst() where track[i].segment == track[i - 1].segment {
-            let bucket = min(buckets - 1, Int(track[i].speed / top * Double(buckets)))
+            let bucket = min(buckets - 1, Int((track[i].speed - slowest) / range * Double(buckets)))
             let joins = i >= 2 && track[i - 2].segment == track[i - 1].segment
             if joins, let last = sections.last, last.bucket == bucket {
                 sections[sections.count - 1].points.append(track[i].coordinate)

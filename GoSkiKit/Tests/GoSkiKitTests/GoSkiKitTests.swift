@@ -72,6 +72,7 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.averageMovingSpeed, 10, accuracy: 0.1)
         XCTAssertEqual(s.bestTenSeconds, 10, accuracy: 0.05)
         XCTAssertEqual(s.activeDuration, 60)
+        XCTAssertEqual(e.snapshot(at: t0.addingTimeInterval(60)).averageSpeed, 10, accuracy: 0.1)
     }
 
     func testBadFixesDoNotCorruptTheRide() {
@@ -253,6 +254,15 @@ final class AnalysisTests: XCTestCase {
         let sections = Analysis.colouredSections([p(0, 0, 10), p(1, 0, 10), p(2, 0, 10), p(3, 1, 10), p(4, 1, 10), p(5, 1, 1)], buckets: 5)
         XCTAssertEqual(sections.map(\.bucket), [4, 4, 0])
         XCTAssertEqual(sections.map(\.points.count), [3, 2, 2])
+    }
+
+    func testNearestPoint() {
+        let track = DemoRide.make(start: t0, minutes: 4).track
+        XCTAssertEqual(Analysis.nearest(in: track, to: t0.addingTimeInterval(60.4))?.time, t0.addingTimeInterval(60))
+        XCTAssertEqual(Analysis.nearest(in: track, to: t0.addingTimeInterval(60.6))?.time, t0.addingTimeInterval(61))
+        XCTAssertEqual(Analysis.nearest(in: track, to: .distantPast), track.first)
+        XCTAssertEqual(Analysis.nearest(in: track, to: .distantFuture), track.last)
+        XCTAssertNil(Analysis.nearest(in: [], to: t0))
     }
 
     func testDemoRideExercisesEverything() {

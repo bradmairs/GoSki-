@@ -44,19 +44,45 @@ struct RootView: View {
                 NavigationStack { LogbookView() }
             } else if AppModel.demoScreen == "summary", let ride = model.rides.first {
                 NavigationStack { SummaryView(summary: ride) }
+            } else if AppModel.demoScreen == "charts", let ride = model.rides.first {
+                NavigationStack { ChartsDemo(summary: ride) }
+            } else if AppModel.demoScreen == "ski" {
+                NavigationStack { SkiView() }
+            } else if AppModel.demoScreen == "records" {
+                NavigationStack { RecordsView() }
+            } else if AppModel.demoScreen == "conditions" {
+                NavigationStack { ConditionsView() }
             } else {
                 HomeView()
             }
         }
-        .alert("GoSki", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
+        .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(recorder.errorMessage ?? "")
         }
-        .alert("GoSki", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+        .alert("PWC Tracker", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
             Text(model.errorMessage ?? "")
+        }
+    }
+}
+
+/// The graphs sit below the fold in the ride summary; this brings them into view for a screenshot.
+private struct ChartsDemo: View {
+    @Environment(AppModel.self) private var model
+    let summary: RideSummary
+    @State private var points: [TrackPoint] = []
+    @State private var selection: TrackPoint?
+
+    var body: some View {
+        ScrollView {
+            RideCharts(points: points, start: summary.start, units: model.settings.units, selection: $selection)
+        }
+        .task {
+            points = Analysis.thinned(await model.loadRide(summary.id)?.track ?? [], limit: 150)
+            if !points.isEmpty { selection = points[points.count / 3] }
         }
     }
 }

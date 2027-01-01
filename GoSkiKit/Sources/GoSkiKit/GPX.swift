@@ -5,7 +5,7 @@ public enum GPX {
         let iso = ISO8601DateFormatter()
         var out = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="GoSki" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2">
+        <gpx version="1.1" creator="PWC Tracker" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2">
 
         """
         for w in ride.summary.waypoints {
