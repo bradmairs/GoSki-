@@ -9,12 +9,7 @@ struct RideDetailView: View {
     @Environment(AppModel.self) private var model
     let id: UUID
     @State private var ride: Ride?
-    @State private var part = switch AppModel.demoScreen {
-    case "charts", "graphs": Part.graphs
-    case "jumps": Part.jumps
-    case "lapresults": Part.laps
-    default: Part.summary
-    }
+    @State private var part: Part = ["charts": .graphs, "graphs": .graphs, "jumps": .jumps, "lapresults": .laps][AppModel.demoScreen ?? ""] ?? .summary
     @State private var layers: RouteLayers?
     @State private var chart: [TrackPoint] = []
     @State private var runs: [SpeedRun] = []
