@@ -33,7 +33,11 @@ final class HealthService: NSObject {
         #else
         let read: Set<HKObjectType> = [HKObjectType.activitySummaryType(), HKQuantityType(.bodyMass), HKCharacteristicType(.dateOfBirth)]
         #endif
-        try? await store.requestAuthorization(toShare: share, read: read)
+        guard (try? await store.requestAuthorization(toShare: share, read: read)) != nil else { return }
+        #if os(iOS)
+        // Starting a ride asks too, so the card offering to connect has to hear about it.
+        UserDefaults.standard.set(true, forKey: "healthConnected")
+        #endif
     }
 
     /// Age-based maximum heart rate, if Health knows the rider's date of birth.

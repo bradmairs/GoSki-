@@ -71,7 +71,8 @@ public struct Turn: Codable, Hashable, Sendable {
     public var entrySpeed: Double
 
     /// A full circle or more.
-    public var isDonut: Bool { abs(angle) >= 330 }
+    /// Full circles, each allowed to fall 30 degrees short.
+    public var donuts: Int { Int((abs(angle) + 30) / 360) }
 }
 
 public struct Launch: Codable, Hashable, Sendable {
@@ -172,7 +173,7 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     }
     public var longestJump: Jump? { jumps.max { $0.airtime < $1.airtime } }
     public var hardestTurn: Turn? { turns.max { $0.peakLateralG < $1.peakLateralG } }
-    public var donuts: Int { turns.filter(\.isDonut).count }
+    public var donuts: Int { turns.reduce(0) { $0 + $1.donuts } }
 
     public func bestLaunch(to target: Double) -> Launch? {
         launches.filter { abs($0.target - target) < 0.01 }.min { $0.duration < $1.duration }
