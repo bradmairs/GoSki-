@@ -13,17 +13,22 @@ struct RescueView: View {
     @State private var isMessaging = false
     private let titleFont = Font.system(size: 44, weight: .black, design: .rounded)
     private let buttonHeight: CGFloat = 90
+    private let spacing: CGFloat = 12
+    private let edges = Edge.Set.all
     #else
     private let titleFont = Font.title3.weight(.black)
-    private let buttonHeight: CGFloat = 54
+    // "I'm OK" has to be on the screen without scrolling, on the smallest watch too.
+    private let buttonHeight: CGFloat = 48
+    private let spacing: CGFloat = 6
+    private let edges = Edge.Set.horizontal
     #endif
 
     var body: some View {
         let recorder = model.recorder
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: spacing) {
                 if recorder.rescue.isPractice {
-                    Text("PRACTICE, NOTHING IS SENT").font(.caption2.bold()).foregroundStyle(.yellow)
+                    Text("PRACTICE, NOTHING IS SENT").font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(.yellow)
                 }
                 switch recorder.rescue.state {
                 case .asking(let until):
@@ -53,7 +58,7 @@ struct RescueView: View {
                 case .idle, .waiting: EmptyView()
                 }
             }
-            .padding()
+            .padding(edges)
             .frame(maxWidth: .infinity)
         }
         .background(Style.danger.opacity(0.35).ignoresSafeArea())
