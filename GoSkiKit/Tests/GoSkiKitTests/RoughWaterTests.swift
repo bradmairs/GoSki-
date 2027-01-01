@@ -111,6 +111,17 @@ final class RoughWaterTests: XCTestCase {
         XCTAssertLessThanOrEqual(summary.bestTenSeconds, summary.topSpeed)
     }
 
+    func testLosingGPSForAMinuteDoesNotRaiseTheAverage() {
+        let engine = RideEngine(settings: RideSettings(), source: .watch, start: start)
+        for i in Array(0..<60) + Array(150..<210) {
+            engine.ingest(LocationFix(time: start.addingTimeInterval(Double(i)), coordinate: dock.moved(metres: Double(i) * 12, bearing: 0),
+                                      speed: 12, course: 0, horizontalAccuracy: 5))
+        }
+        let summary = engine.ride(endingAt: start.addingTimeInterval(210)).summary
+        XCTAssertEqual(summary.averageMovingSpeed, 12, accuracy: 0.2)
+        XCTAssertEqual(summary.distance, 209 * 12, accuracy: 20)
+    }
+
     func testHoveringAtAZoneLimitBuzzesEveryEightSecondsAtMost() {
         var monitor = SlowZoneMonitor()
         let zone = SlowZone(name: "Bay", center: dock, radius: 100, limit: 3)

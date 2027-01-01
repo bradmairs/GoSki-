@@ -108,9 +108,11 @@ public final class RideEngine {
         track.append(point)
         previous = point
 
+        // Ridden without reception: the ground covered and the time it took both count, whatever the speed is now.
+        let crossedGap = dt > 10 && step / dt >= Self.movingSpeed
         // Below this GPS wander would add phantom distance while drifting.
-        if speed >= 0.5 { summary.distance += step }
-        if speed >= Self.movingSpeed { summary.movingDuration += min(dt, 10) }
+        if speed >= 0.5 || crossedGap { summary.distance += step }
+        if speed >= Self.movingSpeed || crossedGap { summary.movingDuration += crossedGap ? dt : min(dt, 10) }
         // A time gap still burned fuel, but don't extrapolate one fast reading over minutes.
         summary.fuelUsed = min(startingFuel, summary.fuelUsed + settings.craft.burnPerHour(at: speed) * min(dt, 60) / 3600)
 
