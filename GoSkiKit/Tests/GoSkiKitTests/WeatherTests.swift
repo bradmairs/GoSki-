@@ -26,6 +26,10 @@ final class WeatherTests: XCTestCase {
         XCTAssertEqual(c.uvIndex, 1.2)
         XCTAssertTrue(c.isDay)
         XCTAssertEqual(c.windName, "Light air")
+        XCTAssertEqual(c.windPoint, "SSE")
+        var north = c
+        north.windDirection = 355
+        XCTAssertEqual(north.windPoint, "N")
         XCTAssertEqual(c.windForecast.count, 11)
     }
 

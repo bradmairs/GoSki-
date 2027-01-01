@@ -68,7 +68,7 @@ struct ConditionsCard: View {
     }
 
     private func wind(_ c: Conditions) -> some View {
-        let from = c.windDirection.map(Angle.compassPoint)
+        let from = c.windPoint
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let direction = c.windDirection {

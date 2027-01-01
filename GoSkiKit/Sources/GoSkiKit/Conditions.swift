@@ -32,6 +32,12 @@ public struct Conditions: Sendable, Equatable {
 
     public init(windSpeed: Double) { self.windSpeed = windSpeed }
 
+    /// Where the wind comes from, to the sixteen points forecasts use.
+    public var windPoint: String? {
+        let points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+        return windDirection.map { points[Int((Angle.normalized($0) / 22.5).rounded()) % 16] }
+    }
+
     /// The wind's name on the Beaufort scale.
     public var windName: String {
         let names = ["Calm", "Light air", "Light breeze", "Gentle breeze", "Moderate breeze", "Fresh breeze", "Strong breeze",

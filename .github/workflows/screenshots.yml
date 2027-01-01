@@ -28,7 +28,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone 16 Pro
             bundle: com.bradmairs.pwctracker
-            screens: ride live finish logbook detail map charts records garage ski laps tow lapresults jumps allrides zones slowzone service group replay filter season compare emergency rescue
+            screens: ride weather live finish logbook detail map charts records garage ski laps tow lapresults jumps allrides zones slowzone service group replay filter season compare emergency rescue
           - out: GoSkiWatch
             scheme: GoSkiWatch
             app: GoSkiWatch
@@ -45,7 +45,7 @@ jobs:
             products: Debug-iphonesimulator
             device: iPhone SE (3rd generation)
             bundle: com.bradmairs.pwctracker
-            screens: ride live finish graphs garage compare season rescue logbook detail jumps allrides
+            screens: ride weather live finish graphs garage compare season rescue logbook detail jumps allrides
             sizes: large extra-extra-extra-large accessibility-large
     steps:
       - uses: actions/checkout@v5

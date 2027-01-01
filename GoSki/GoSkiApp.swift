@@ -27,7 +27,14 @@ struct ContentView: View {
         @Bindable var model = model
         @Bindable var recorder = model.recorder
         TabView(selection: $tab) {
-            RideTab().tabItem { Label("Ride", systemImage: "water.waves") }.tag(0)
+            SwiftUI.Group {
+                if AppModel.demoScreen == "weather" {
+                    ScrollView { ConditionsCard().padding() }.background(OceanBackground())
+                } else {
+                    RideTab()
+                }
+            }
+            .tabItem { Label("Ride", systemImage: "water.waves") }.tag(0)
             LogbookTab().tabItem { Label("Logbook", systemImage: "book.fill") }.tag(1)
             SwiftUI.Group {
                 if AppModel.demoScreen == "season" { NavigationStack { SeasonDemo() } } else { RecordsTab() }
