@@ -5,7 +5,6 @@ import SwiftUI
 struct RideDetailView: View {
     private enum Part: String { case summary = "Summary", laps = "Laps", runs = "Runs", graphs = "Graphs", jumps = "Jumps" }
 
-
     @Environment(AppModel.self) private var model
     let id: UUID
     @State private var ride: Ride?
