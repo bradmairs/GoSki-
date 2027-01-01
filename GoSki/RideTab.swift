@@ -45,6 +45,7 @@ private struct StartView: View {
             RideHeader(topInset: topInset)
             VStack(spacing: 16) {
                 hero
+                ConditionsCard()
                 if model.settings.ski.service.status(at: .now) != .fine {
                     NavigationLink { ServiceView(id: model.settings.skiID) } label: {
                         Label(model.settings.service.message(at: .now), systemImage: "wrench.adjustable.fill")
@@ -54,7 +55,6 @@ private struct StartView: View {
                 }
                 GroupCard()
                 HealthCard()
-                ConditionsCard()
 
                 VStack(alignment: .leading) {
                     HStack {

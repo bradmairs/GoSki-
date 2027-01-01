@@ -56,7 +56,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Max heart rate can be estimated from your age; iPhone-recorded rides estimate calories from your weight
 - "Hey Siri, start a ride in PWC Tracker", also in Shortcuts
 
-**Before you launch:** wind, gusts, waves and water temperature, fetched only when you tap.
+**Before you launch:** wind, gusts, temperature, UV, waves and the wind for the next hours, on the Ride page (iPhone) or under Wind & waves (watch). Nothing is fetched until you turn it on; after that the iPhone keeps it up to date while the page is open. You can turn it off again from the card.
 
 ## Run it
 
@@ -109,4 +109,4 @@ New files added to these folders are picked up by Xcode automatically.
 - Jump, fall, turn and tow thresholds (`Detectors.swift`, `Tow.swift`) come from physics and simulated rides. They need tuning with real ones.
 - Fuel is an estimate from speed. It doesn't read the ski's gauge.
 - The emergency check can miss a fall, needs a signal to alert anyone, and never calls emergency services. Apple lets no app send a text by itself, so the message to your contact needs someone to press Send. It is not safety equipment.
-- Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent. Get a paid plan or switch to WeatherKit before charging for the app.
+- Conditions come from [Open-Meteo](https://open-meteo.com/), whose free API is for non-commercial use. A location rounded to about 1 km is sent, on the iPhone each time the weather updates. Apple looks up the place name. Get a paid plan or switch to WeatherKit before charging for the app.
