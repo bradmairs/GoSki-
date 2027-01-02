@@ -16,6 +16,8 @@ final class ProStore {
     /// What the App Store has on sale.
     private(set) var products: [Product] = []
     private(set) var hasLoaded = false
+    /// The App Store couldn't be asked, which isn't the same as having nothing on sale.
+    private(set) var couldNotLoad = false
     private(set) var isWorking = false
     var message: String?
 
@@ -25,6 +27,7 @@ final class ProStore {
     @ObservationIgnored private let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
 
     private static let purchasedKey = "proPurchased", offKey = "proTesterOff", phoneKey = "proOnPhone"
+    private static let offline = "The App Store can't be reached. Check your connection and try again."
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     static var isFreeForTesting: Bool { Pro.isFreeForTesting(version: version) }
@@ -71,11 +74,17 @@ final class ProStore {
             if case .verified(let transaction) = result, transaction.revocationDate == nil, Pro.products.contains(transaction.productID) { found = true }
         }
         purchased = found
+        // Bought or approved since: whatever it said before is out of date.
+        if found { message = nil }
     }
 
     func load() async {
         guard !isDemo else { return }
-        let found = (try? await Product.products(for: Pro.products)) ?? []
+        couldNotLoad = false
+        guard let found = try? await Product.products(for: Pro.products) else {
+            couldNotLoad = true
+            return
+        }
         products = found.sorted { Pro.products.firstIndex(of: $0.id) ?? 0 < Pro.products.firstIndex(of: $1.id) ?? 0 }
         hasLoaded = true
     }
@@ -109,6 +118,10 @@ final class ProStore {
             try await action()
         } catch StoreKitError.userCancelled {
             // Nothing went wrong.
+        } catch StoreKitError.networkError {
+            message = Self.offline
+        } catch is URLError {
+            message = Self.offline
         } catch {
             message = "The App Store couldn't do that: \(error.localizedDescription)"
         }

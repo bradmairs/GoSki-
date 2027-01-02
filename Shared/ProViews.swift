@@ -145,6 +145,10 @@ struct ProView: View {
                 }
             }
             if pro.hasLoaded, pro.products.isEmpty { Text("There's nothing to buy yet.").foregroundStyle(.secondary) }
+            if pro.couldNotLoad {
+                Text("The App Store can't be reached.").foregroundStyle(.secondary)
+                Button("Try again") { Task { await pro.load() } }
+            }
             if let message = pro.message { Text(message).font(.footnote).foregroundStyle(.yellow) }
             Button("Restore purchases") { Task { await pro.restore() } }
         } footer: {
