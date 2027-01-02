@@ -32,6 +32,10 @@ public struct Release: Identifiable, Hashable, Sendable {
     static let lastWithout = 6
 
     public static let all = [
+        Release(build: 8, items: [
+            Item("iCloud backup", "Keep a copy of your rides, jet skis and settings in your own iCloud, and import it on a new iPhone. Turn it on under Garage.",
+                 symbol: "icloud"),
+        ]),
         Release(build: 7, items: [
             Item("Wind and weather", "Wind, gusts, temperature, UV and the next hours' wind, on the Ride page. Tap \"Show wind and weather here\" to turn it on.",
                  symbol: "wind", picture: .weather),

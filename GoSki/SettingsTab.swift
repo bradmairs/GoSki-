@@ -61,6 +61,10 @@ struct SettingsTab: View {
                     }
 
                     Section {
+                        NavigationLink { BackupView() } label: { Label("iCloud backup", systemImage: "icloud.fill").badge(model.backup.isOn ? "On" : "Off") }
+                    }
+
+                    Section {
                         NavigationLink {
                             WhatsNewView(releases: Release.all).navigationTitle("What's new").navigationBarTitleDisplayMode(.inline)
                         } label: { Label("What's new", systemImage: "sparkles") }

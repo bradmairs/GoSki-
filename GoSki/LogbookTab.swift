@@ -24,7 +24,13 @@ struct LogbookTab: View {
             }
             .overlay {
                 if model.rides.isEmpty {
-                    ContentUnavailableView("No rides yet", systemImage: "water.waves", description: Text("Rides from your Apple Watch and this iPhone show up here."))
+                    ContentUnavailableView {
+                        Label("No rides yet", systemImage: "water.waves")
+                    } description: {
+                        Text("Rides from your Apple Watch and this iPhone show up here.")
+                    } actions: {
+                        ImportButton()
+                    }
                 }
             }
             .scrollContentBackground(.hidden)

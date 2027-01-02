@@ -163,6 +163,12 @@ extension RideSettings {
          Part("group", \.groupID), Part("group", \.shareStarted)]
     }
 
+    /// Only skis or hours have changed so far, as after a first ride on a new phone. Without a note of that, every setting would seem
+    /// to have been chosen just now, and undo the ones on the watch or in a backup.
+    private mutating func noteUntouched() {
+        if changed.isEmpty, modified > .distantPast { changed["skis"] = modified }
+    }
+
     /// Everything in settings from before parts had their own times changed when the whole did.
     private func changeTime(of part: String) -> Date { changed[part] ?? (changed.isEmpty ? modified : .distantPast) }
 
@@ -174,6 +180,7 @@ extension RideSettings {
         if changed.isEmpty, old.modified > .distantPast { for part in parts { changed[part.name] = old.modified } }
         for part in parts where !part.isSame(old, self) { changed[part.name] = time }
         modified = time
+        noteUntouched()
         for index in skis.indices {
             guard let before = old.skis.first(where: { $0.id == skis[index].id }), before.hasSameDetails(as: skis[index]) else {
                 skis[index].modified = time
@@ -239,6 +246,7 @@ extension RideSettings {
             if usesOlder { for part in parts { part.copy(older, &result) } }
             if max(new, old) > .distantPast { result.changed[name] = max(new, old) }
         }
+        result.noteUntouched()
         // A best lap is a best lap, whichever list it's in.
         for index in result.courses.indices {
             for course in newest.courses + older.courses where course.id == result.courses[index].id {

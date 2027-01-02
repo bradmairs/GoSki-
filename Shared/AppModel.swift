@@ -15,7 +15,12 @@ final class AppModel {
     static let shared = AppModel()
 
     private(set) var rides: [RideSummary] = [] {
-        didSet { updateWatchFace() }
+        didSet {
+            updateWatchFace()
+            #if os(iOS)
+            if isReady { backup.changed() }
+            #endif
+        }
     }
     private(set) var watchLive: LiveSnapshot?
     var errorMessage: String?
@@ -52,6 +57,11 @@ final class AppModel {
     @ObservationIgnored let health: HealthService
     @ObservationIgnored let store: RideStore
     let sync = SyncService()
+    #if os(iOS)
+    @ObservationIgnored private(set) lazy var backup = BackupService(model: self)
+    /// Loading what's already here at launch isn't a change.
+    @ObservationIgnored private var isReady = false
+    #endif
     @ObservationIgnored private var isStampingSettings = false
     @ObservationIgnored private var isNaming = false
     @ObservationIgnored private var watchLiveReceived = Date.distantPast
@@ -170,6 +180,9 @@ final class AppModel {
             if !settings.isSharing(at: .now) || interrupted == nil { Task { await group.stopSharing() } }
             if interrupted != nil { recovery = Task { await recoverInterrupted() } }
         }
+        #if os(iOS)
+        isReady = true
+        #endif
     }
 
     // MARK: Riding
@@ -606,5 +619,31 @@ final class AppModel {
         if old.units != settings.units { updateWatchFace() }
         // The made-up skis and zones must not replace real ones.
         if !Self.isDemo, let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
+        #if os(iOS)
+        backup.changed()
+        #endif
     }
+
+    // MARK: Backup
+
+    #if os(iOS)
+    var deletedRides: [String] { UserDefaults.standard.stringArray(forKey: Self.deletedKey) ?? [] }
+    var backupInfo: BackupInfo { BackupInfo(settings: settings, fuel: fuel, rides: rides, deleted: deletedRides, at: .now) }
+
+    /// Shows the rides an import put in the store, and takes in the settings that came with them.
+    func take(_ found: Backup.Found) {
+        if let info = found.info {
+            // From how things are now: a ride may have come from the watch while the import ran.
+            let result = backupInfo.restored(from: info, sharing: settings, at: .now)
+            isStampingSettings = true
+            settings = result.settings
+            isStampingSettings = false
+            fuel = result.fuel
+            UserDefaults.standard.set(result.deleted, forKey: Self.deletedKey)
+            sync.send(settings: settings)
+        }
+        rides = store.summaries()
+        nameRides()
+    }
+    #endif
 }

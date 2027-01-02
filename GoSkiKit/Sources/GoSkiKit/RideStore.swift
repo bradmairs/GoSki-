@@ -32,6 +32,8 @@ public struct RideStore: Sendable {
 
     public func rideURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).ride") }
     private func summaryURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).summary") }
+    /// The files that hold a ride.
+    func files(of id: UUID) -> [URL] { [rideURL(id), summaryURL(id)] }
     private var checkpointURL: URL { directory.appendingPathComponent("unfinished") }
 
     public func save(_ ride: Ride) throws {
@@ -53,9 +55,7 @@ public struct RideStore: Sendable {
     public func load(_ id: UUID) throws -> Ride {
         var ride = try Self.decoder().read(Ride.self, from: Data(contentsOf: rideURL(id)))
         if let data = try? Data(contentsOf: summaryURL(id)), let listed = try? Self.decoder().read(RideSummary.self, from: data) {
-            ride.summary.title = listed.title
-            ride.summary.place = listed.place
-            ride.summary.outline = listed.outline
+            ride.summary.takeListing(from: listed)
         }
         ride.complete()
         return ride
@@ -109,5 +109,14 @@ public struct RideStore: Sendable {
         guard (try? save(ride)) != nil else { return nil }
         clearCheckpoint()
         return ride
+    }
+}
+
+extension RideSummary {
+    /// The logbook's own entry for a ride counts for these, as they can change without writing the whole ride again.
+    mutating func takeListing(from listed: RideSummary) {
+        title = listed.title
+        place = listed.place
+        outline = listed.outline
     }
 }

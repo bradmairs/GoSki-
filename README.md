@@ -31,6 +31,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - What's New, with pictures, after each update, and under Garage at any time (iPhone). Add each build's changes to `WhatsNew.swift`
 - Season totals: hours, distance and top speed by month
 - Compare two rides: where you were faster on the water they share (iPhone)
+- Back up rides, jet skis and settings to your own iCloud, and import them on a new iPhone
 - Share a ride card (route shape only, without the map or the place) or a GPX file
 
 - Replay video of the route with speed and jumps (iPhone), with or without the map
@@ -84,6 +85,10 @@ Mates can be notified when a rider falls and doesn't answer. Besides the steps a
 2. A second record type, which is best made by hand so that no alert has to be sent. In CloudKit Console, development environment, create `Alert` with the fields `name` (Encrypted String) and `needsHelp` (Encrypted Int64).
 3. Run the app from Xcode and tap **Notify me if a mate needs help** in a group, which creates the subscription type.
 4. Then **Deploy Schema Changes**.
+
+### iCloud backup
+
+Garage → **iCloud backup** copies rides, jet skis, slow zones, courses and settings to the rider's own iCloud Drive space for the app (hidden from Files), and **Import from iCloud** adds what's missing on a new or reinstalled iPhone. Off until they turn it on. It uses iCloud Documents, so there's no CloudKit schema to deploy; the phone's App ID needs iCloud with the container above, which ride groups use already. To try it in the simulator without an account, launch with `-backupFolder <path>`.
 
 ### Watch face
 

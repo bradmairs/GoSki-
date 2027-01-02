@@ -15,13 +15,17 @@ struct GoSkiApp: App {
                 .preferredColorScheme(.dark)
                 .fontDesign(.rounded)
         }
-        .onChange(of: phase, initial: true) { if phase == .active { model.syncRides() } }
+        .onChange(of: phase, initial: true) {
+            guard phase == .active else { return }
+            model.syncRides()
+            model.backup.opened()
+        }
     }
 }
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "jumps": 1, "allrides": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "whatsnewall": 3, "zones": 3, "service": 3, "emergency": 3, "ski": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "jumps": 1, "allrides": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "whatsnewall": 3, "zones": 3, "service": 3, "emergency": 3, "ski": 3, "backup": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
@@ -46,6 +50,7 @@ struct ContentView: View {
                 case "ski": NavigationStack { SkiForm(id: model.settings.skiID) }
                 case "emergency": NavigationStack { EmergencySettings() }
                 case "whatsnewall": NavigationStack { WhatsNewView(releases: Release.all) }
+                case "backup": NavigationStack { BackupView() }
                 case "service": NavigationStack { ServiceView(id: model.settings.skiID) }
                 default: SettingsTab()
                 }
@@ -55,6 +60,7 @@ struct ContentView: View {
         .fullScreenCover(isPresented: Binding { recorder.rescue.isShowing } set: { _ in }) { RescueView().environment(model) }
         .modifier(ResumePrompt())
         .modifier(WhatsNewPrompt())
+        .modifier(BackupReport())
         .alert("PWC Tracker", isPresented: Binding(get: { recorder.errorMessage != nil }, set: { if !$0 { recorder.errorMessage = nil } })) {
             Button("OK") {}
         } message: {
