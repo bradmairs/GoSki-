@@ -19,13 +19,16 @@ struct GoSkiApp: App {
             guard phase == .active else { return }
             model.syncRides()
             model.backup.opened()
+            model.planReminders()
+            // One can only start while the app is open.
+            model.updateLockScreen()
         }
     }
 }
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab = ["logbook": 1, "detail": 1, "jumps": 1, "allrides": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "whatsnewall": 3, "zones": 3, "service": 3, "emergency": 3, "ski": 3, "backup": 3][AppModel.demoScreen ?? ""] ?? 0
+    @State private var tab = ["logbook": 1, "detail": 1, "jumps": 1, "allrides": 1, "charts": 1, "graphs": 1, "map": 1, "replay": 1, "lapresults": 1, "compare": 1, "filter": 1, "records": 2, "season": 2, "garage": 3, "whatsnewall": 3, "zones": 3, "service": 3, "emergency": 3, "ski": 3, "backup": 3, "spots": 3, "checklistedit": 3][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var model = model
@@ -47,6 +50,8 @@ struct ContentView: View {
             SwiftUI.Group {
                 switch AppModel.demoScreen {
                 case "zones": NavigationStack { SlowZonesView() }
+                case "spots": NavigationStack { SpotsView() }
+                case "checklistedit": NavigationStack { ChecklistEditor() }
                 case "ski": NavigationStack { SkiForm(id: model.settings.skiID) }
                 case "emergency": NavigationStack { EmergencySettings() }
                 case "whatsnewall": NavigationStack { WhatsNewView(releases: Release.all) }

@@ -39,6 +39,16 @@ struct HomeView: View {
                         Text(model.settings.service.message(at: .now)).font(.headline).foregroundStyle(model.settings.service.color)
                     }
                 }
+                ExpiryNotices()
+                if !model.settings.checklist.isEmpty {
+                    NavigationLink {
+                        List { ChecklistRows() }.navigationTitle("Checklist")
+                    } label: {
+                        let left = model.ticks.left(of: model.settings.checklist, at: .now)
+                        Label(left == 0 ? "Ready to launch" : "Checklist: \(left) left", systemImage: left == 0 ? "checkmark.seal.fill" : "checklist")
+                            .foregroundStyle(left == 0 ? .green : .primary)
+                    }
+                }
                 ModePicker()
                 NavigationLink {
                     GroupList().navigationTitle("Ride group")
@@ -78,6 +88,11 @@ struct HomeView: View {
                     List { SlowZoneRows() }.navigationTitle("Slow zones")
                 } label: {
                     Label("Slow zones", systemImage: "tortoise.fill")
+                }
+                NavigationLink {
+                    List { SpotRows() }.navigationTitle("Spots")
+                } label: {
+                    Label("Spots", systemImage: "mappin.and.ellipse")
                 }
                 NavigationLink {
                     CoursesView()
@@ -153,6 +168,7 @@ struct SettingsView: View {
                 }
             }
             Toggle("High heart rate alert", isOn: $model.settings.highHeartRateAlert)
+            Toggle("Turn back alert", isOn: $model.settings.turnBackAlert)
             Toggle("Fuel alerts", isOn: $model.settings.fuelAlerts)
             Toggle("Sunset alert", isOn: $model.settings.sunsetAlert)
             Toggle("Jump haptics", isOn: $model.settings.jumpHaptics)
@@ -211,6 +227,10 @@ struct LogbookView: View {
                 }
             }
             .onDelete { offsets in offsets.map { rides[$0].id }.forEach(model.delete) }
+            if !model.pastRides.isEmpty {
+                Text("\(model.pastRides.count) older \(model.pastRides.count == 1 ? "ride is" : "rides are") on your iPhone. They still count in your records here.")
+                    .font(.caption2).foregroundStyle(.secondary).listRowBackground(Color.clear)
+            }
         }
         .overlay {
             if model.rides.isEmpty { ContentUnavailableView("No rides yet", systemImage: "water.waves") }

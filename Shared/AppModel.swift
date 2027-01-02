@@ -22,7 +22,19 @@ final class AppModel {
             #endif
         }
     }
-    private(set) var watchLive: LiveSnapshot?
+    /// Figures of rides this watch has cleared, now that the phone keeps them.
+    private(set) var pastRides: [RideSummary] = []
+    private(set) var watchLive: LiveSnapshot? {
+        didSet {
+            #if os(iOS)
+            updateLockScreen()
+            #endif
+        }
+    }
+    /// This outing's checklist.
+    var ticks = ChecklistTicks() {
+        didSet { if !Self.isDemo, let data = try? JSONEncoder().encode(ticks) { UserDefaults.standard.set(data, forKey: "checklistTicks") } }
+    }
     var errorMessage: String?
     /// A finished ride waiting for the rider to save or discard it.
     var pendingRide: Ride?
@@ -58,6 +70,7 @@ final class AppModel {
     @ObservationIgnored let store: RideStore
     let sync = SyncService()
     #if os(iOS)
+    @ObservationIgnored private let lockScreen = LockScreenRide()
     @ObservationIgnored private(set) lazy var backup = BackupService(model: self)
     /// Loading what's already here at launch isn't a change.
     @ObservationIgnored private var isReady = false
@@ -108,6 +121,9 @@ final class AppModel {
             settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
                                   SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
             settings.craft.name = "Blue ski"
+            settings.spots = [Spot(kind: .ramp, place: launch, name: "Harbour ramp"), Spot(kind: .fuel, place: launch.moved(metres: 1400, bearing: 300)),
+                              Spot(kind: .sandbar, place: launch.moved(metres: 1100, bearing: 80)), Spot(kind: .hazard, place: launch.moved(metres: 700, bearing: 140), name: "Old pylons")]
+            settings[ski: Ski.firstID].regoExpires = Calendar.current.date(byAdding: .day, value: 12, to: .now)
             settings.service.startingHours = 46.2
             let second = settings.addSki(at: .now)
             settings[ski: second.id].craft.name = "Race ski"
@@ -130,6 +146,10 @@ final class AppModel {
         let saved = store.summaries()
         hasBeenUsed = hadSettings || !saved.isEmpty
         rides = saved
+        #if os(watchOS)
+        pastRides = store.past()
+        #endif
+        if !isDemo, let data = defaults.data(forKey: "checklistTicks"), let saved = try? JSONDecoder().decode(ChecklistTicks.self, from: data) { ticks = saved }
         // Left over if the app closed in the middle of saving a ride that was carried on.
         rides.flatMap { $0.replaces ?? [] }.forEach(retire)
         if let found = store.checkpoint() {
@@ -140,7 +160,7 @@ final class AppModel {
         recorder.onNeedsHelp = { [weak self] in self?.riderNeedsHelp($0) }
         if isDemo {
             switch Self.demoScreen {
-            case "live", "stats", "nav", "controls": recorder.showDemo(settings: settings)
+            case "live", "stats", "nav", "controls", "spotarrows", "lockscreen": recorder.showDemo(settings: settings)
             case "rescue":
                 settings.groupID = "demo"
                 settings.emergencyAlertsGroup = true
@@ -182,6 +202,7 @@ final class AppModel {
         }
         #if os(iOS)
         isReady = true
+        if Self.demoScreen != "lockscreen" { updateLockScreen() }
         #endif
     }
 
@@ -251,7 +272,11 @@ final class AppModel {
         // Asked twice, the second time has no ride, and mustn't drop the one that's waiting.
         guard let finished = recorder.finish() else { return }
         pendingRide = finished
+        ticks = ChecklistTicks()
         updateWatchFace()
+        #if os(iOS)
+        updateLockScreen()
+        #endif
         setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
         if let pendingRide { checkpoint(Checkpoint(finished: pendingRide)) }
@@ -396,6 +421,13 @@ final class AppModel {
                                            limit: settings.units.metresPerSecond(fromSpeed: limit)))
     }
 
+    @discardableResult
+    func addSpot(at place: Coordinate) -> Spot {
+        let spot = Spot(kind: .other, place: place)
+        settings.spots.append(spot)
+        return spot
+    }
+
     private func checkpoint(_ checkpoint: Checkpoint) {
         let (store, previous) = (store, checkpointWrite)
         checkpointWrite = Task.detached(priority: .utility) {
@@ -412,6 +444,16 @@ final class AppModel {
             store.clearCheckpoint()
         }
     }
+
+    #if os(iOS)
+    func updateLockScreen() {
+        lockScreen.show(recorder.isActive ? recorder.snapshot : watchLive, units: settings.units, isWatch: !recorder.isActive)
+    }
+
+    func planReminders() {
+        if !Self.isDemo { ExpiryReminders.plan(for: settings.skis) }
+    }
+    #endif
 
     /// Keeps the complications up to date, without asking watchOS for more redraws than it allows.
     private func updateWatchFace() {
@@ -527,12 +569,38 @@ final class AppModel {
         nameRides()
         if !settings.isSharing(at: .now) { Task { await group.removeLeftovers() } }
         #if os(watchOS)
-        if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
+        if !recorder.isActive {
+            sync.sendMissingRides(rides.map(\.id), from: store)
+            clearOldRides()
+        }
         #else
         sync.requestRides()
         if UIApplication.shared.applicationState == .active { sync.watchLive() }
         #endif
     }
+
+    #if os(watchOS)
+    private static let keptOnWatch = 20
+
+    /// Makes room by dropping older rides the phone has. It's asked again first: a phone that was wiped may have lost them since.
+    private func clearOldRides() {
+        guard !isClearing, !RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: sync.confirmed).isEmpty else { return }
+        isClearing = true
+        Task {
+            defer { isClearing = false }
+            let old = RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: sync.confirmed)
+            guard let saved = await sync.stillThere(old), !recorder.isActive else { return }
+            var cleared: Set<UUID> = []
+            for ride in rides where saved.contains(ride.id) && ride.id != pendingRide?.id {
+                if (try? store.clear(ride)) != nil { cleared.insert(ride.id) }
+            }
+            guard !cleared.isEmpty else { return }
+            rides.removeAll { cleared.contains($0.id) }
+            pastRides = store.past()
+        }
+    }
+    @ObservationIgnored private var isClearing = false
+    #endif
 
     private func connectSync() {
         sync.onSettings = { [weak self] remote in
@@ -556,7 +624,10 @@ final class AppModel {
             self?.shareIfWanted(live)
         }
         #else
-        recorder.onSnapshot = { [weak self] in self?.shareIfWanted($0) }
+        recorder.onSnapshot = { [weak self] in
+            self?.shareIfWanted($0)
+            self?.updateLockScreen()
+        }
         sync.onRide = { [weak self] ride in
             guard let self else { return false }
             self.watchLive = nil
@@ -621,6 +692,7 @@ final class AppModel {
         if !Self.isDemo, let data = try? settings.encoded() { UserDefaults.standard.set(data, forKey: "settings") }
         #if os(iOS)
         backup.changed()
+        if Expiry.reminders(for: old.skis, at: .now) != Expiry.reminders(for: settings.skis, at: .now) { planReminders() }
         #endif
     }
 

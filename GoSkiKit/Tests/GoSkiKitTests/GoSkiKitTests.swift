@@ -206,7 +206,7 @@ final class EngineTests: XCTestCase {
     }
 
     func testFuelThirds() {
-        let e = engine { $0.craft.tankCapacity = 10; $0.craft.fullBurn = 60; $0.craft.maxSpeed = 20; $0.sunsetAlert = false }
+        let e = engine { $0.craft.tankCapacity = 10; $0.craft.fullBurn = 60; $0.craft.maxSpeed = 20; $0.sunsetAlert = false; $0.turnBackAlert = false }
         _ = drive(e, speeds: Array(repeating: 20, count: 421))   // 1 L a minute
         XCTAssertEqual(e.drainAlerts(), [.fuelTurnBack, .fuelReserve])
         XCTAssertEqual(e.snapshot(at: t0.addingTimeInterval(420)).fuelRemaining, 3, accuracy: 0.01)

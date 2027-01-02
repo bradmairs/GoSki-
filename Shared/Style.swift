@@ -93,6 +93,16 @@ struct RouteContent: MapContent {
     }
 }
 
+struct SpotPins: MapContent {
+    let spots: [Spot]
+
+    var body: some MapContent {
+        ForEach(spots) { spot in
+            Annotation(spot.title, coordinate: spot.place.location) { SpotIcon(kind: spot.kind, size: 26).accessibilityHidden(false).accessibilityLabel(spot.title) }
+        }
+    }
+}
+
 /// Arrow to a target, relative to where the rider is facing.
 struct DirectionArrow: View {
     var bearing: Double?

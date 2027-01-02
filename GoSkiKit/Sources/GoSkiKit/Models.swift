@@ -235,6 +235,8 @@ public struct LiveSnapshot: Codable, Sendable {
     public var position: Coordinate?
     public var launchPoint: Coordinate?
     public var overboard: Waypoint?
+    /// The fuel left only just covers the way back, as far as can be estimated.
+    public var isFuelTight: Bool?
     /// Fell and didn't respond.
     public var needsHelp: Bool?
     public var sunset: Date?
@@ -269,7 +271,7 @@ public struct LiveSnapshot: Codable, Sendable {
 }
 
 public enum RideAlert: Hashable, Sendable {
-    case overSpeed, farFromLaunch, fuelTurnBack, fuelReserve, sunsetSoon, possibleFall, highHeartRate
+    case overSpeed, farFromLaunch, turnBack, fuelTurnBack, fuelReserve, sunsetSoon, possibleFall, highHeartRate
     case jump(airtime: TimeInterval)
     case slowZone(name: String)
     case lap(number: Int, duration: TimeInterval, isBest: Bool)
@@ -280,6 +282,7 @@ public enum RideAlert: Hashable, Sendable {
         switch self {
         case .overSpeed: "Over your speed limit"
         case .farFromLaunch: "Far from launch"
+        case .turnBack: "Turn back: fuel may only just get you to launch"
         case .fuelTurnBack: "A third of fuel used, think about heading back"
         case .fuelReserve: "Fuel estimate is into reserve"
         case .sunsetSoon: "Sunset in 30 minutes"
@@ -362,6 +365,11 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var emergencyContact = EmergencyContact()
     public var mode = RideMode.free
     public var slowZones: [SlowZone] = []
+    public var spots: [Spot] = []
+    /// What to check before launching.
+    public var checklist = ChecklistItem.standard
+    /// Warns when the fuel left only just covers the way back.
+    public var turnBackAlert = true
     public var courses: [Course] = []
     /// Course to race next; nil to mark a new line on the water.
     public var courseID: UUID?

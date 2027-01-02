@@ -424,6 +424,15 @@ public final class RideEngine {
         if let limit = settings.maxDistanceFromLaunch {
             raise(.farFromLaunch, when: fromLaunch > limit, clearWhen: fromLaunch < limit * 0.9)
         }
+        if settings.turnBackAlert, startingFuel > 0 {
+            let needed = FuelRange.needed(metres: fromLaunch, averageSpeed: summary.averageMovingSpeed, craft: settings.craft)
+            let left = startingFuel - summary.fuelUsed
+            let isTight = FuelRange.isTight(left: left, metres: fromLaunch, averageSpeed: summary.averageMovingSpeed, craft: settings.craft)
+            live.isFuelTight = isTight || (live.isFuelTight == true && fromLaunch > FuelRange.nearby && left < needed * FuelRange.margin * 1.25)
+            raise(.turnBack, when: isTight, clearWhen: live.isFuelTight == false)
+        } else {
+            live.isFuelTight = nil
+        }
         if settings.fuelAlerts, startingFuel > 0 {
             // Boaters' rule of thirds: a third out, a third back, a third in reserve.
             let used = summary.fuelUsed / startingFuel

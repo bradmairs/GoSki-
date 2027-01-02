@@ -5,7 +5,7 @@ import WatchKit
 /// Pages scroll with the Digital Crown, which works with wet hands when the touchscreen doesn't.
 struct RideView: View {
     @Environment(AppModel.self) private var model
-    @State private var page = ["stats": 1, "nav": 2, "controls": 3, "laps": 4, "tow": 4, "groupride": 5][AppModel.demoScreen ?? ""] ?? 0
+    @State private var page = ["stats": 1, "nav": 2, "controls": 3, "laps": 4, "tow": 4, "groupride": 5, "spotarrows": 6][AppModel.demoScreen ?? ""] ?? 0
 
     var body: some View {
         @Bindable var recorder = model.recorder
@@ -16,6 +16,7 @@ struct RideView: View {
             }
             StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView).tag(1)
             NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView).tag(2)
+            SpotsPage().containerBackground(Color.teal.gradient.opacity(0.3), for: .tabView).tag(6)
             if model.settings.groupID != nil {
                 GroupList().containerBackground(Color.green.gradient.opacity(0.25), for: .tabView).tag(5)
             }
@@ -161,6 +162,8 @@ private struct NavigationPage: View {
             } else {
                 HStack {
                     Label(live.fuelFraction.formatted(.percent.precision(.fractionLength(0))), systemImage: "fuelpump.fill")
+                        .foregroundStyle(live.isFuelTight == true ? Style.danger : .primary)
+                        .accessibilityHint(live.isFuelTight == true ? "May only just get you back" : "")
                     Spacer()
                     if let sunset = live.sunset { Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset.fill") }
                 }
@@ -168,6 +171,25 @@ private struct NavigationPage: View {
             }
         }
         .padding(.horizontal, 6)
+    }
+}
+
+private struct SpotsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let live = model.recorder.snapshot
+        List {
+            SpotArrows(live: live, facing: model.recorder.facing)
+            Button("Save this spot", systemImage: "mappin.and.ellipse") {
+                if let place = live.position {
+                    model.addSpot(at: place)
+                    WKInterfaceDevice.current().play(.success)
+                }
+            }
+            .disabled(live.position == nil)
+        }
+        .navigationTitle("Spots")
     }
 }
 

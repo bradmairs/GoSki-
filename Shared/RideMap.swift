@@ -7,6 +7,9 @@ struct RoutePreview: View {
     let ride: Ride
     let layers: RouteLayers
     var highlight: Coordinate?
+    #if os(iOS)
+    var photos: RidePhotos?
+    #endif
     @State private var isExpanded = AppModel.demoScreen == "map"
 
     var body: some View {
@@ -24,7 +27,13 @@ struct RoutePreview: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Map of this ride")
         .accessibilityHint("Opens it full screen")
-        .fullScreenCover(isPresented: $isExpanded) { RideMapView(ride: ride) }
+        .fullScreenCover(isPresented: $isExpanded) {
+            #if os(iOS)
+            RideMapView(ride: ride, photos: photos)
+            #else
+            RideMapView(ride: ride)
+            #endif
+        }
     }
 }
 
@@ -33,6 +42,11 @@ struct RideMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let ride: Ride
+    #if os(iOS)
+    var photos: RidePhotos?
+    @State private var pins: [PhotoPins.Pin] = []
+    @State private var shown: PhotoPins.Photo?
+    #endif
     @State private var loaded: (route: RouteProgress, layers: RouteLayers)?
     @State private var camera = MapCameraPosition.automatic
     @State private var visible: MKCoordinateRegion?
@@ -68,6 +82,11 @@ struct RideMapView: View {
             let result = await Task.detached { (RouteProgress(ride), RouteLayers(ride: ride, maxPoints: Self.maxPoints)) }.value
             camera = .rect(result.1.area)
             loaded = result
+            #if os(iOS)
+            // About a thumbnail's width with the whole ride in view.
+            let reach = max(10, result.1.area.width / MKMapPointsPerMeterAtLatitude(ride.track.first?.coordinate.latitude ?? 0) / 10)
+            pins = PhotoPins.pins(photos?.photos ?? [], on: ride.track, within: reach)
+            #endif
             if AppModel.demoScreen == "map" { picked = ride.track.count / 3 }
         }
     }
@@ -76,6 +95,14 @@ struct RideMapView: View {
         MapReader { proxy in
             Map(position: $camera) {
                 RouteContent(layers: layers, highlight: picked.map { route.points[$0].coordinate })
+                SpotPins(spots: model.settings.spots)
+                #if os(iOS)
+                if let photos {
+                    ForEach(pins) { pin in
+                        Annotation("", coordinate: pin.place.location, anchor: .bottom) { pinView(pin, photos) }
+                    }
+                }
+                #endif
             }
             .mapStyle(isSatellite ? .hybrid : .standard)
             #if os(iOS)
@@ -88,7 +115,28 @@ struct RideMapView: View {
             .onTapGesture { pick(at: $0, in: route, proxy) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { panel(route) }
+        #if os(iOS)
+        .sheet(item: $shown) { photo in if let photos { PhotoViewer(source: photos, id: photo.id) } }
+        #endif
     }
+
+    #if os(iOS)
+    private func pinView(_ pin: PhotoPins.Pin, _ photos: RidePhotos) -> some View {
+        Button { shown = pin.photos[0] } label: {
+            PhotoThumbnail(id: pin.id, source: photos, size: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white, lineWidth: 2))
+                .overlay(alignment: .topTrailing) {
+                    if pin.photos.count > 1 {
+                        Text("\(pin.photos.count)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 2).background(.blue, in: Capsule()).offset(x: 6, y: -6)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(pin.photos.count == 1 ? "Photo" : "\(pin.photos.count) photos")
+    }
+    #endif
 
     /// Picks the spot on the route under a finger. Anywhere else goes back to the whole ride.
     private func pick(at touch: CGPoint, in route: RouteProgress, _ proxy: MapProxy) {

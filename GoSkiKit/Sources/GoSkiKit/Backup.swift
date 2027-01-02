@@ -79,6 +79,7 @@ public struct BackupInfo: Codable, Sendable {
         // The newest list would win whole, so a zone added on a new phone would cost all the old ones. Better one too many back.
         for list in [settings, other.settings] {
             result.settings.slowZones += list.slowZones.filter { zone in !result.settings.slowZones.contains { $0.id == zone.id } }
+            result.settings.spots += list.spots.filter { spot in !result.settings.spots.contains { $0.id == spot.id } }
             result.settings.courses += list.courses.filter { course in !result.settings.courses.contains { $0.id == course.id } }
         }
         let (mine, theirs) = (Set(rides.map(\.id)), Set(other.rides.map(\.id)))

@@ -34,6 +34,7 @@ public struct RideStore: Sendable {
     private func summaryURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).summary") }
     /// The files that hold a ride.
     func files(of id: UUID) -> [URL] { [rideURL(id), summaryURL(id)] }
+    private func pastURL(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).past") }
     private var checkpointURL: URL { directory.appendingPathComponent("unfinished") }
 
     public func save(_ ride: Ride) throws {
@@ -76,6 +77,29 @@ public struct RideStore: Sendable {
             guard let ride = try? load(id) else { return nil }
             try? Self.encoder().encode(ride.summary).write(to: summaryURL(id), options: .atomic)
             return ride.summary
+        }.sorted { $0.start > $1.start }
+    }
+
+    // MARK: Making room
+
+    /// Rides to clear from a watch: all but the newest, and only those the phone says it has.
+    public static func clearable(_ rides: [RideSummary], keeping count: Int, saved: Set<UUID>) -> [UUID] {
+        rides.sorted { $0.start > $1.start }.dropFirst(count).map(\.id).filter(saved.contains)
+    }
+
+    /// Removes a ride's route but keeps its figures, so records and season totals stay true.
+    public func clear(_ summary: RideSummary) throws {
+        try Self.encoder().encode(summary).write(to: pastURL(summary.id), options: .atomic)
+        try delete(summary.id)
+    }
+
+    /// Figures of rides that were cleared. One that's back in full isn't among them.
+    public func past() -> [RideSummary] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "past" }.compactMap { file in
+            guard let data = try? Data(contentsOf: file), let summary = try? Self.decoder().read(RideSummary.self, from: data),
+                  !FileManager.default.fileExists(atPath: rideURL(summary.id).path) else { return nil }
+            return summary
         }.sorted { $0.start > $1.start }
     }
 

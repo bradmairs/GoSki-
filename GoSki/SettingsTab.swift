@@ -13,6 +13,8 @@ struct SettingsTab: View {
                     Section("Your jet skis") { SkiRows() }
                     Section {
                         NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
+                        NavigationLink { SpotsView() } label: { Label("Spots", systemImage: "mappin.and.ellipse").badge(model.settings.spots.count) }
+                        NavigationLink { ChecklistEditor() } label: { Label("Launch checklist", systemImage: "checklist").badge(model.settings.checklist.count) }
                         NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
                     }
                     Section {
@@ -27,6 +29,7 @@ struct SettingsTab: View {
                     Section {
                         limit("Speed limit", units.speedLabel, $model.settings.speedLimit, initial: 30, to: units.speed, from: units.metresPerSecond(fromSpeed:))
                         limit("Distance from launch", units.distanceLabel, $model.settings.maxDistanceFromLaunch, initial: 3, to: units.distance, from: units.metres(fromDistance:))
+                        Toggle("Turn back while there's fuel", isOn: $model.settings.turnBackAlert)
                         Toggle("Fuel: one third used and reserve", isOn: $model.settings.fuelAlerts)
                         Toggle("30 minutes before sunset", isOn: $model.settings.sunsetAlert)
                         Toggle("High heart rate", isOn: $model.settings.highHeartRateAlert)
@@ -34,7 +37,7 @@ struct SettingsTab: View {
                     } header: {
                         Text("Alerts")
                     } footer: {
-                        Text("Alerts and overboard marks are aids, not safety equipment. PWC Tracker does not call emergency services. Wear your life jacket and kill-switch lanyard.")
+                        Text("The turn back alert is worked out from your speed, your ski's fuel figures and the level you set before the ride. It can't read your tank, and wind or swell can use more, so trust your gauge over it.\n\nAlerts and overboard marks are aids, not safety equipment. PWC Tracker does not call emergency services. Wear your life jacket and kill-switch lanyard.")
                     }
 
                     Section("Heart rate") {

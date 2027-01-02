@@ -17,6 +17,8 @@ struct RideDetailView: View {
     @State private var failed = false
     @State private var isEditing = false
     @State private var isComparing = AppModel.demoScreen == "compare"
+    @State private var photos = RidePhotos()
+    @State private var shownPhoto: PhotoPins.Photo?
     @State private var isReplaying = AppModel.demoScreen == "replay"
 
     var body: some View {
@@ -75,6 +77,7 @@ struct RideDetailView: View {
         .navigationDestination(isPresented: Binding { isComparing && ride != nil } set: { isComparing = $0 }) {
             if let ride { CompareView(ride: ride) }
         }
+        .sheet(item: $shownPhoto) { PhotoViewer(source: photos, id: $0.id) }
         .task { if ride == nil { await load() } }
     }
 
@@ -100,6 +103,7 @@ struct RideDetailView: View {
         }.value
         (layers, chart, runs) = result
         ride = loaded
+        await photos.load(from: loaded.summary.start, to: loaded.summary.end)
         if ["charts", "graphs"].contains(AppModel.demoScreen) { selection = chart[chart.count / 3] }
         // Takes as long as all the rest, so the ride doesn't wait for it.
         gpx = await Task.detached(priority: .utility) { () -> URL? in
@@ -123,7 +127,7 @@ struct RideDetailView: View {
 
     @ViewBuilder private func map(_ ride: Ride, height: CGFloat) -> some View {
         if !ride.track.isEmpty, let layers {
-            RoutePreview(ride: ride, layers: layers, highlight: selection?.coordinate)
+            RoutePreview(ride: ride, layers: layers, highlight: selection?.coordinate, photos: photos)
                 .frame(height: height)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
             SpeedLegend(ride: ride, units: model.settings.units)
@@ -142,6 +146,7 @@ struct RideDetailView: View {
         if ride.track.isEmpty { Text("No GPS route was recorded, so there's no map or graph.").font(.footnote).foregroundStyle(.secondary) }
         if !summary.notes.isEmpty { Text(summary.notes) }
         SummaryTiles(summary: summary, show: .riding)
+        PhotoStrip(source: photos, summary: summary, shown: $shownPhoto)
         if model.settings.skis.count > 1 {
             HStack {
                 Text("Jet ski").font(.headline)

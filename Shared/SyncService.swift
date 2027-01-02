@@ -84,6 +84,21 @@ final class SyncService: NSObject {
         }
     }
 
+    var confirmed: Set<UUID> {
+        Set((UserDefaults.standard.stringArray(forKey: Self.confirmedKey) ?? []).compactMap(UUID.init))
+    }
+
+    /// Which of these the phone has right now. nil when it can't be asked. Any it has lost are sent again.
+    func stillThere(_ ids: [UUID]) async -> Set<UUID>? {
+        guard isCounterpartInstalled, let session, session.isReachable,
+              let missing = try? await Self.ask(session, ["have": ids.map(\.uuidString)])["missing"] as? [String] else { return nil }
+        if !missing.isEmpty {
+            let left = (UserDefaults.standard.stringArray(forKey: Self.confirmedKey) ?? []).filter { !missing.contains($0) }
+            UserDefaults.standard.set(left, forKey: Self.confirmedKey)
+        }
+        return Set(ids.filter { !missing.contains($0.uuidString) })
+    }
+
     private func send(_ ids: [String], from store: RideStore, over session: WCSession) async {
         // The system carries on with these if the watch sleeps part-way, as it may just after a ride.
         // Any the phone turns out to have are called off again.

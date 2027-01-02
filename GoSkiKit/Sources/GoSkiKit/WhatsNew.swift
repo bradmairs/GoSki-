@@ -35,6 +35,12 @@ public struct Release: Identifiable, Hashable, Sendable {
         Release(build: 8, items: [
             Item("iCloud backup", "Keep a copy of your rides, jet skis and settings in your own iCloud, and import it on a new iPhone. Back up by hand or automatically, under Garage.",
                  symbol: "icloud"),
+            Item("Turn back alert", "A warning when your fuel may only just cover the trip back to launch. It's an estimate, so always trust your gauge over it.", symbol: "fuelpump.fill"),
+            Item("Spots", "Save ramps, fuel stops, sandbars and hazards, then follow an arrow to each from your Apple Watch or iPhone.", symbol: "mappin.and.ellipse"),
+            Item("Lock Screen ride", "See speed, time and distance without unlocking your iPhone. For a ride on Apple Watch, open the app on your iPhone once to start it.", symbol: "lock.iphone"),
+            Item("Launch checklist", "Life jacket, bung, kill cord and fuel, or your own list. Add your rego and insurance dates and get a reminder before they run out.", symbol: "checklist"),
+            Item("Photos on rides", "Photos you took on the water, pinned along your route. They stay in your photo library and are never copied or shared.", symbol: "photo.on.rectangle.angled"),
+            Item("More room on Apple Watch", "Your watch keeps its last 20 rides once your iPhone has the older ones. Your records still count them all.", symbol: "applewatch"),
         ]),
         Release(build: 7, items: [
             Item("Wind and weather", "Wind, gusts, temperature, UV and the next hours' wind, on the Ride page. Tap \"Show wind and weather here\" to turn it on.",

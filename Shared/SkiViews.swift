@@ -90,6 +90,14 @@ struct SkiForm: View {
                     }
                 }
                 Section {
+                    ExpiryRow(title: "Rego", date: $model.settings[ski: id].regoExpires)
+                    ExpiryRow(title: "Insurance", date: $model.settings[ski: id].insuranceExpires)
+                } header: {
+                    Text("Paperwork")
+                } footer: {
+                    Text("Shown in the app for the last 30 days. Your iPhone also reminds you 30 days before, 7 days before and on the day.")
+                }
+                Section {
                     amount("Tank", "L", $model.settings[ski: id].craft.tankCapacity, in: 5...150, step: 1)
                     amount("Burn at idle", "L/h", $model.settings[ski: id].craft.idleBurn, in: 0...20, step: 0.5)
                     amount("Burn flat out", "L/h", $model.settings[ski: id].craft.fullBurn, in: 5...150, step: 1)
@@ -155,8 +163,8 @@ struct SkiFilter: View {
 }
 
 extension AppModel {
-    func rides(on skiID: UUID?) -> [RideSummary] {
-        let all = rides
+    func rides(on skiID: UUID?, in list: [RideSummary]? = nil) -> [RideSummary] {
+        let all = list ?? rides
         guard let skiID else { return all }
         let found = all.filter { settings.skiID(of: $0) == skiID }
         // Its last ride was deleted or moved, and the filter went with it.

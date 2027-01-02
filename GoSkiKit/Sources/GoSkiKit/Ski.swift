@@ -11,6 +11,8 @@ public struct Ski: Codable, Hashable, Identifiable, Sendable {
     public var added: Date
     /// When its details last changed. Recorded hours don't count, so a ride never overrides an edit.
     public var modified = Date.distantPast
+    public var regoExpires: Date?
+    public var insuranceExpires: Date?
     /// Removed skis are kept, hidden, so their rides still have a name and the other device hears of it.
     public var isRemoved = false
 
@@ -159,7 +161,7 @@ extension RideSettings {
          Part("fuelAlerts", \.fuelAlerts), Part("sunsetAlert", \.sunsetAlert), Part("jumpHaptics", \.jumpHaptics),
          Part("autoWaterLock", \.autoWaterLock), Part("autoPause", \.autoPause), Part("emergencyCheck", \.emergencyCheck),
          Part("emergencyAlertsGroup", \.emergencyAlertsGroup), Part("emergencyContact", \.emergencyContact), Part("mode", \.mode),
-         Part("slowZones", \.slowZones), Part("courses", \.courses), Part("courses", \.courseID), Part("riderName", \.riderName),
+         Part("slowZones", \.slowZones), Part("spots", \.spots), Part("checklist", \.checklist), Part("turnBackAlert", \.turnBackAlert), Part("courses", \.courses), Part("courses", \.courseID), Part("riderName", \.riderName),
          Part("group", \.groupID), Part("group", \.shareStarted)]
     }
 

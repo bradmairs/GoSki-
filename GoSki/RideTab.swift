@@ -45,6 +45,8 @@ private struct StartView: View {
             RideHeader(topInset: topInset)
             VStack(spacing: 16) {
                 hero
+                ChecklistCard()
+                ExpiryNotices()
                 ConditionsCard()
                 if model.settings.ski.service.status(at: .now) != .fine {
                     NavigationLink { ServiceView(id: model.settings.skiID) } label: {
@@ -190,6 +192,16 @@ struct LiveView: View {
                 .padding()
                 .glassCard()
 
+                if !isRemote {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SpotArrows(live: live, facing: facing, limit: 4)
+                        Button("Save this spot", systemImage: "mappin.and.ellipse") { if let place = live.position { model.addSpot(at: place) } }
+                            .disabled(live.position == nil)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding().glassCard()
+                }
+
                 TileGrid {
                     Tile(title: "Time", value: Format.duration(live.elapsed))
                     Tile(title: "Distance", value: units.distanceText(live.distance))
@@ -199,7 +211,7 @@ struct LiveView: View {
                     Tile(title: "Jumps", value: "\(live.jumpCount)")
                     Tile(title: "Turns / donuts", value: "\(live.turnCount) / \(live.donutCount)")
                     Tile(title: "Max G", value: live.maxG > 0 ? String(format: "%.1f", live.maxG) : "–")
-                    Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
+                    Tile(title: "Fuel (est.)", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))), color: live.isFuelTight == true ? Style.danger : .primary)
                     if let sunset = live.sunset { Tile(title: "Sunset", value: sunset.formatted(date: .omitted, time: .shortened)) }
                 }
 

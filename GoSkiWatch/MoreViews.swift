@@ -7,7 +7,7 @@ struct RecordsView: View {
 
     var body: some View {
         let units = model.settings.units
-        let rides = model.rides(on: skiID)
+        let rides = model.rides(on: skiID, in: model.rides + model.pastRides)
         let bests = PersonalBests(rides, units: units)
         List {
             SkiFilter(skiID: $skiID)

@@ -12,6 +12,8 @@
 		4E21566EC68CF7FDFAC09844 /* GoSkiKit in Frameworks */ = {isa = PBXBuildFile; productRef = 86AAC0D9BFA204A852EBADFD /* GoSkiKit */; };
 		B1D6E7A00000000000000006 /* GoSkiWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B1D6E7A00000000000000001 /* GoSkiWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B1D6E7A00000000000000010 /* GoSkiKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1D6E7A0000000000000000F /* GoSkiKit */; };
+		A4C7E2B00000000000000006 /* GoSkiWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A4C7E2B00000000000000001 /* GoSkiWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A4C7E2B00000000000000016 /* GoSkiKit in Frameworks */ = {isa = PBXBuildFile; productRef = A4C7E2B00000000000000015 /* GoSkiKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,6 +30,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = B1D6E7A00000000000000002;
 			remoteInfo = GoSkiWatchWidgets;
+		};
+		A4C7E2B00000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 756DC491C3624B599C6C6B54 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A4C7E2B00000000000000002;
+			remoteInfo = GoSkiWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -54,6 +63,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A4C7E2B00000000000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A4C7E2B00000000000000006 /* GoSkiWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -68,6 +88,8 @@
 		B1D6E7A00000000000000011 /* GoSkiWatchWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoSkiWatchWidgets-Info.plist"; sourceTree = "<group>"; };
 		B1D6E7A00000000000000012 /* GoSkiWatchWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GoSkiWatchWidgets.entitlements; sourceTree = "<group>"; };
 		B1D6E7A00000000000000013 /* GoSkiWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GoSkiWatch.entitlements; sourceTree = "<group>"; };
+		A4C7E2B00000000000000001 /* GoSkiWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GoSkiWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A4C7E2B00000000000000017 /* GoSkiWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoSkiWidgets-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -106,6 +128,20 @@
 			path = GoSkiWatchWidgets;
 			sourceTree = "<group>";
 		};
+		A4C7E2B00000000000000010 /* GoSkiWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = GoSkiWidgets;
+			sourceTree = "<group>";
+		};
+		A4C7E2B00000000000000011 /* ActivityShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = ActivityShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +169,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A4C7E2B00000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A4C7E2B00000000000000016 /* GoSkiKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -145,6 +189,7 @@
 				B1D6E7A00000000000000013 /* GoSkiWatch.entitlements */,
 				B1D6E7A00000000000000011 /* GoSkiWatchWidgets-Info.plist */,
 				B1D6E7A00000000000000012 /* GoSkiWatchWidgets.entitlements */,
+				A4C7E2B00000000000000017 /* GoSkiWidgets-Info.plist */,
 			);
 			name = Config;
 			path = Config;
@@ -159,6 +204,8 @@
 				8FB8146B72FC343F7D772B75 /* GoSkiWatch */,
 				B1D6E7A0000000000000000B /* GoSkiWatchWidgets */,
 				B1D6E7A0000000000000000A /* WidgetShared */,
+				A4C7E2B00000000000000010 /* GoSkiWidgets */,
+				A4C7E2B00000000000000011 /* ActivityShared */,
 				0920ECFC0FBF00D89B47934E /* Config */,
 			);
 			sourceTree = "<group>";
@@ -169,6 +216,7 @@
 				99F75CD4EF0C7746C1B1E201 /* PWC Tracker.app */,
 				D00100FD995EB10245892857 /* GoSkiWatch.app */,
 				B1D6E7A00000000000000001 /* GoSkiWatchWidgets.appex */,
+				A4C7E2B00000000000000001 /* GoSkiWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -184,15 +232,18 @@
 				1C1BDF4E0B5DE1A9A06900E1 /* Frameworks */,
 				976664790AD5AA1E6BEF84FF /* Resources */,
 				E2871378E28F5D37F1089F0C /* Embed Watch Content */,
+				A4C7E2B00000000000000005 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				351B044B10A53A9C824DC386 /* PBXTargetDependency */,
+				A4C7E2B00000000000000004 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				339521E14B6ECB6B332D686A /* Shared */,
 				72B6025639B4691155E21186 /* GoSki */,
+				A4C7E2B00000000000000011 /* ActivityShared */,
 			);
 			name = GoSki;
 			packageProductDependencies = (
@@ -253,6 +304,30 @@
 			productReference = B1D6E7A00000000000000001 /* GoSkiWatchWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A4C7E2B00000000000000002 /* GoSkiWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A4C7E2B00000000000000014 /* Build configuration list for PBXNativeTarget "GoSkiWidgets" */;
+			buildPhases = (
+				A4C7E2B00000000000000007 /* Sources */,
+				A4C7E2B00000000000000008 /* Frameworks */,
+				A4C7E2B00000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A4C7E2B00000000000000010 /* GoSkiWidgets */,
+				A4C7E2B00000000000000011 /* ActivityShared */,
+			);
+			name = GoSkiWidgets;
+			packageProductDependencies = (
+				A4C7E2B00000000000000015 /* GoSkiKit */,
+			);
+			productName = GoSkiWidgets;
+			productReference = A4C7E2B00000000000000001 /* GoSkiWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -283,6 +358,7 @@
 				6230E9A7ECA11A6C15DCE179 /* GoSki */,
 				F58380BDB7CA7068EFA3C4F5 /* GoSkiWatch */,
 				B1D6E7A00000000000000002 /* GoSkiWatchWidgets */,
+				A4C7E2B00000000000000002 /* GoSkiWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -303,6 +379,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B1D6E7A00000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4C7E2B00000000000000009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -333,6 +416,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A4C7E2B00000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -347,6 +437,12 @@
 			name = GoSkiWatchWidgets;
 			target = B1D6E7A00000000000000002 /* GoSkiWatchWidgets */;
 			targetProxy = B1D6E7A00000000000000003 /* PBXContainerItemProxy */;
+		};
+		A4C7E2B00000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = GoSkiWidgets;
+			target = A4C7E2B00000000000000002 /* GoSkiWidgets */;
+			targetProxy = A4C7E2B00000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -368,6 +464,7 @@
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PWC Tracker finds photos taken during a ride and shows them on its map. They stay in your photo library: none are copied, uploaded or shared.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -439,6 +536,7 @@
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PWC Tracker saves your rides as workouts with their route and calories, so they appear in Health and Fitness.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PWC Tracker uses your location to record your route, speed and distance, and to guide you back to launch.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "PWC Tracker uses motion sensors to detect jumps, impacts and G-force.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "PWC Tracker finds photos taken during a ride and shows them on its map. They stay in your photo library: none are copied, uploaded or shared.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -664,6 +762,60 @@
 			};
 			name = Release;
 		};
+		A4C7E2B00000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSkiWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A4C7E2B00000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEVELOPMENT_TEAM = 8AG49S8DFT;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/GoSkiWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "PWC Tracker";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bradmairs.pwctracker.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -703,6 +855,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A4C7E2B00000000000000014 /* Build configuration list for PBXNativeTarget "GoSkiWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A4C7E2B00000000000000013 /* Release */,
+				A4C7E2B00000000000000012 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -724,6 +885,11 @@
 			productName = GoSkiKit;
 		};
 		B1D6E7A0000000000000000F /* GoSkiKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */;
+			productName = GoSkiKit;
+		};
+		A4C7E2B00000000000000015 /* GoSkiKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = EDC61B2F96DF81C4E0D1B0C9 /* XCLocalSwiftPackageReference "GoSkiKit" */;
 			productName = GoSkiKit;

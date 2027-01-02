@@ -63,6 +63,10 @@ struct RootView: View {
                 NavigationStack { SkiForm(id: model.settings.skiID) }
             } else if AppModel.demoScreen == "skis" {
                 NavigationStack { List { SkiRows() }.navigationTitle("Jet skis") }
+            } else if AppModel.demoScreen == "spots" {
+                NavigationStack { List { SpotRows() }.navigationTitle("Spots") }
+            } else if AppModel.demoScreen == "checklist" {
+                NavigationStack { List { ChecklistRows() }.navigationTitle("Checklist") }
             } else if AppModel.demoScreen == "zones" {
                 NavigationStack { List { SlowZoneRows() }.navigationTitle("Slow zones") }
             } else if AppModel.demoScreen == "service" {
