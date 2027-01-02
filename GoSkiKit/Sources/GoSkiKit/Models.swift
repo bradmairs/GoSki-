@@ -139,8 +139,9 @@ public struct RideSummary: Codable, Hashable, Identifiable, Sendable {
     public var furthestFromLaunch: Double = 0
     /// The hardest hit, however brief.
     public var maxG: Double = 0
-    /// The most G held for about a second. nil on rides from before this was measured.
-    public var heldG: Double?
+    /// The most G held for three seconds. nil on rides from before this was measured: up to build 9 a second was enough,
+    /// saved as `heldG`, and that isn't the same thing.
+    public var heldG3: Double?
     public var waterFeel: WaterFeel?
     public var fuelUsed: Double = 0
 

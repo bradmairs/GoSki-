@@ -88,7 +88,7 @@ public final class RideEngine {
         live.launchPoint = track.first?.coordinate
         live.position = track.last?.coordinate
         live.overboard = progress.overboard
-        heldG = HeldGMeter(highest: saved.heldG ?? 0)
+        heldG = HeldGMeter(highest: saved.heldG3 ?? 0)
         // Already said before the interruption.
         let used = startingFuel > 0 ? saved.fuelUsed / startingFuel : 0
         if used >= 1.0 / 3 { raised.insert(.fuelTurnBack) }
@@ -236,7 +236,7 @@ public final class RideEngine {
         let speed = previous?.speed ?? 0
 
         heldG.ingest(sample)
-        if heldG.highest > 0 { summary.heldG = heldG.highest }
+        if heldG.highest > 0 { summary.heldG3 = heldG.highest }
         // The hardest split-second hit, kept with the ride.
         recentG = recentG.suffix(2) + [sample.g]
         if recentG.count == 3 { summary.maxG = max(summary.maxG, recentG.reduce(0, +) / 3) }
@@ -336,7 +336,7 @@ public final class RideEngine {
         let turning = turnDetector.inProgress
         s.turnCount = summary.turns.count + (turning == nil ? 0 : 1)
         s.donutCount = summary.donuts + (turning?.donuts ?? 0)
-        s.maxG = summary.heldG ?? 0
+        s.maxG = summary.heldG3 ?? 0
         s.fuelRemaining = startingFuel - summary.fuelUsed
         s.fuelFraction = settings.craft.tankCapacity > 0 ? s.fuelRemaining / settings.craft.tankCapacity : 0
         s.hasCourse = lapTimer.course != nil

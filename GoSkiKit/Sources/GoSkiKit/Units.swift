@@ -66,6 +66,9 @@ public enum UnitSystem: String, Codable, CaseIterable, Sendable {
 }
 
 public enum Format {
+    /// 2.2 g, or a dash when nothing beyond gravity's own 1 g was held.
+    public static func heldG(_ g: Double) -> String { g < 1.15 ? "–" : String(format: "%.1f g", g) }
+
     /// 1:02.3
     public static func lap(_ seconds: TimeInterval) -> String {
         let tenths = Int((max(0, seconds.isFinite ? seconds : 0) * 10).rounded())

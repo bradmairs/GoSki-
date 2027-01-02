@@ -131,7 +131,7 @@ private struct StatsPage: View {
                 Stat(title: "DONUTS", value: "\(live.donutCount)")
             }
             GridRow {
-                Stat(title: "MAX G", value: live.maxG > 0 ? String(format: "%.1f", live.maxG) : "–")
+                Stat(title: "MAX G 3S", value: Format.heldG(live.maxG))
                 Stat(title: "FUEL", value: live.fuelFraction.formatted(.percent.precision(.fractionLength(0))))
             }
         }

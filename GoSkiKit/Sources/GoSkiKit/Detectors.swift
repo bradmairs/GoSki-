@@ -38,34 +38,40 @@ struct JumpDetector {
     }
 }
 
-/// The G-force held for about a second. A wave slap lasts a few hundredths of a second and can read 8 g or more.
-/// Takes the middle reading of each second: anything shorter than half of it can't count, and the dips between
-/// waves don't hide a hard turn the way needing every reading to be high would.
+/// The most G held for three seconds. A wave slap lasts a few hundredths of a second and can read 8 g or more, and a
+/// run of them can fill a second. So each half second is judged by its middle reading, which a slap can't move and the
+/// dips in chop don't hide, and the lowest of those over three seconds is what was held.
 struct HeldGMeter {
-    static let window = 1.0
-    /// Readings arrive 50 times a second. Checking five times a second finds the same peak for a tenth of the work.
-    static let interval = 0.2
+    static let hold = 3.0
+    static let smoothing = 0.5
+    /// Readings arrive 50 times a second. Judging ten times a second is close enough, for a fifth of the work.
+    static let interval = 0.1
+    /// A longer break than this between readings starts the three seconds again.
+    static let maxGap = 0.2
 
     private(set) var highest: Double
     private var samples: [MotionSample] = []
-    private var checked = Date.distantPast
+    private var levels: [(time: Date, g: Double)] = []
 
     init(highest: Double = 0) { self.highest = highest }
 
     mutating func ingest(_ sample: MotionSample) {
-        if let last = samples.last, !(0...Self.interval).contains(sample.time.timeIntervalSince(last.time)) { reset() }
+        if let last = samples.last, !(0...Self.maxGap).contains(sample.time.timeIntervalSince(last.time)) { reset() }
         samples.append(sample)
-        guard sample.time.timeIntervalSince(checked) >= Self.interval,
-              sample.time.timeIntervalSince(samples[0].time) >= Self.window * 0.95 else { return }
-        checked = sample.time
-        samples.removeAll { sample.time.timeIntervalSince($0.time) > Self.window }
-        highest = max(highest, samples.map(\.g).sorted()[samples.count / 2])
+        // Half a reading's slack throughout, as the times aren't exact.
+        guard sample.time.timeIntervalSince(levels.last?.time ?? .distantPast) >= Self.interval - 0.01,
+              sample.time.timeIntervalSince(samples[0].time) >= Self.smoothing - 0.03 else { return }
+        samples.removeAll { sample.time.timeIntervalSince($0.time) > Self.smoothing }
+        levels.append((sample.time, samples.map(\.g).sorted()[samples.count / 2]))
+        levels.removeAll { sample.time.timeIntervalSince($0.time) > Self.hold }
+        guard let first = levels.first, sample.time.timeIntervalSince(first.time) >= Self.hold - Self.interval - 0.01 else { return }
+        highest = max(highest, levels.map(\.g).min() ?? 0)
     }
 
-    /// Starts the second again, after a break in the readings.
+    /// Starts again, after a break in the readings.
     mutating func reset() {
         samples = []
-        checked = .distantPast
+        levels = []
     }
 }
 

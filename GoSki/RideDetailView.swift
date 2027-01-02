@@ -256,12 +256,8 @@ struct SummaryTiles: View {
         if let jump = summary.longestJump { Tile(title: "Best air", value: String(format: "%.1f s", jump.airtime)) }
         Tile(title: "Turns / donuts", value: "\(summary.turns.count) / \(summary.donuts)")
         if let turn = summary.hardestTurn { Tile(title: "Hardest turn", value: String(format: "%.1f g", turn.peakLateralG)) }
-        if let held = summary.heldG {
-            Tile(title: "Max G (1 s)", value: String(format: "%.1f g", held))
-        } else if summary.maxG > 0 {
-            // Older rides only kept the split-second peak, which a wave slap sets.
-            Tile(title: "Hardest hit", value: String(format: "%.1f g", summary.maxG))
-        }
+        // Older rides only have figures that a wave slap could set.
+        if let held = summary.heldG3 { Tile(title: "Max G (3 s)", value: Format.heldG(held)) }
         if let feel = summary.waterFeel { Tile(title: "Water", value: feel.rawValue) }
     }
 
