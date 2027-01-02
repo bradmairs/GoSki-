@@ -32,6 +32,9 @@ public struct Release: Identifiable, Hashable, Sendable {
     static let lastWithout = 6
 
     public static let all = [
+        Release(build: 11, items: [
+            Item("Pro without a connection", "The Pro screen now says when the App Store can't be reached, and lets you try again.", symbol: "wifi.slash"),
+        ]),
         Release(build: 10, items: [
             Item("Falls noticed under water", "The emergency check now also notices a possible fall when your watch goes under or loses GPS.", symbol: "sos"),
             Item("PWC Tracker Pro", "Pro is on for everyone, free, until the App Store release. See what's in it, or turn it off to try the free version, under Garage.", symbol: "star.fill"),
