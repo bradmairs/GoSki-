@@ -201,21 +201,32 @@ private struct ControlsPage: View {
         let recorder = model.recorder
         Grid {
             GridRow {
-                control("Overboard", "lifepreserver", Style.danger) { recorder.markOverboard() }
-                control("Lock", "drop.fill", .cyan) { recorder.lockScreen() }
+                RideControl("Overboard", "lifepreserver", Style.danger) { recorder.markOverboard() }
+                RideControl("Lock", "drop.fill", .cyan) { recorder.lockScreen() }
             }
             GridRow {
                 if recorder.phase == .paused {
-                    control("Resume", "play.fill", .green) { recorder.resume() }
+                    RideControl("Resume", "play.fill", .green) { recorder.resume() }
                 } else {
-                    control("Pause", "pause.fill", .yellow) { recorder.pause() }
+                    RideControl("Pause", "pause.fill", .yellow) { recorder.pause() }
                 }
-                control("End", "stop.fill", .orange) { recorder.showsFinish = true }
+                RideControl("End", "stop.fill", .orange) { recorder.showsFinish = true }
             }
         }
     }
+}
 
-    private func control(_ title: String, _ icon: String, _ color: Color, action: @escaping () -> Void) -> some View {
+private struct RideControl: View {
+    let title: String
+    let icon: String
+    let color: Color
+    let action: () -> Void
+
+    init(_ title: String, _ icon: String, _ color: Color, action: @escaping () -> Void) {
+        (self.title, self.icon, self.color, self.action) = (title, icon, color, action)
+    }
+
+    var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.title3)
@@ -258,14 +269,15 @@ struct FinishPanel: View {
                 .accessibilityLabel("Finish ride")
                 .accessibilityAction { model.endRide() }
             HStack {
-                Button(recorder.phase == .paused ? "Resume" : "Pause", systemImage: recorder.phase == .paused ? "play.fill" : "pause.fill") {
-                    if recorder.phase == .paused { recorder.resume() } else { recorder.pause() }
+                if recorder.phase == .paused {
+                    RideControl("Resume", "play.fill", .green) { recorder.resume() }
+                } else {
+                    RideControl("Pause", "pause.fill", .yellow) { recorder.pause() }
                 }
-                Button("Lock", systemImage: "drop.fill") { recorder.lockScreen() }.tint(.cyan)
+                RideControl("Lock", "drop.fill", .cyan) { recorder.lockScreen() }
             }
-            .labelStyle(.iconOnly)
         }
-        .task {
+        .task(id: recorder.phase) {
             // Unlocked by accident, or forgotten: protect the screen again.
             guard AppModel.demoScreen == nil, model.settings.autoWaterLock else { return }
             try? await Task.sleep(for: .seconds(20))

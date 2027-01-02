@@ -149,6 +149,7 @@ final class HealthService: NSObject {
     }
 
     var isSessionRunning: Bool { session?.state == .running || session?.state == .paused }
+    var isSessionPaused: Bool { session?.state == .paused }
 
     /// Ends the workout, saving it to Health when `ride` is given and discarding it otherwise.
     func endSession(saving ride: Ride?) async throws {

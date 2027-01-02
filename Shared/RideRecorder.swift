@@ -186,10 +186,15 @@ final class RideRecorder: NSObject {
         updateWaterLock()
     }
 
+    private func lockAfterPause() {
+        waterLockProblem = nil
+        if engine?.settings.autoWaterLock == true { waterLock.resumed(at: .now) }
+    }
+
     private func updateWaterLock() {
         let device = WKInterfaceDevice.current()
         let isOnScreen = WKApplication.shared().applicationState == .active
-        let blocker: WaterLockKeeper.Blocker? = if !health.isSessionRunning { .workoutNotRunning }
+        let blocker: WaterLockKeeper.Blocker? = if !health.isSessionRunning || (phase == .recording && health.isSessionPaused) { .workoutNotRunning }
             else if !isOnScreen { .notOnScreen }
             else if errorMessage != nil { .messageShowing }
             else { nil }
@@ -245,6 +250,10 @@ final class RideRecorder: NSObject {
         engine?.pause(at: .now)
         phase = .paused
         if tellsHealth { health.pause() }
+        #if os(watchOS)
+        waterLock.paused()
+        waterLockProblem = nil
+        #endif
         tick()
     }
 
@@ -253,6 +262,10 @@ final class RideRecorder: NSObject {
         engine?.resume(at: .now)
         phase = .recording
         if tellsHealth { health.resume() }
+        #if os(watchOS)
+        showsFinish = false
+        lockAfterPause()
+        #endif
         tick()
     }
 
@@ -263,6 +276,12 @@ final class RideRecorder: NSObject {
         if engine.isPaused { health.pause() } else { health.resume() }
         #if os(watchOS)
         WKInterfaceDevice.current().play(engine.isPaused ? .stop : .start)
+        if engine.isPaused {
+            waterLock.paused()
+        } else if !showsFinish {
+            // With the finish screen open the rider may be at the ramp, so that screen decides when to lock.
+            lockAfterPause()
+        }
         #endif
     }
 

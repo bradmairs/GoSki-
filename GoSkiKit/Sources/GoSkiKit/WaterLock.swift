@@ -44,6 +44,16 @@ public struct WaterLockKeeper: Sendable {
 
     public mutating func cancel() { self = WaterLockKeeper() }
 
+    /// A lock that hasn't come on yet isn't wanted any more. One that's already on stays.
+    public mutating func paused() {
+        if lockedSince == nil { cancel() }
+    }
+
+    /// Back into the lock when a paused ride goes on, unless the watch stayed locked all along.
+    public mutating func resumed(at now: Date) {
+        if lockedSince == nil { request(at: now) }
+    }
+
     /// Call about once a second.
     public mutating func update(at now: Date, isLocked: Bool, blocker: Blocker?) -> Action {
         if isLocked {

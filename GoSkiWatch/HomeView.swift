@@ -175,7 +175,7 @@ struct SettingsView: View {
             NavigationLink { EmergencySettings() } label: { Label("Emergency check", systemImage: "sos") }
             Toggle("Launch checklist", isOn: $model.settings.usesChecklist)
             Toggle("Auto-pause when drifting", isOn: $model.settings.autoPause)
-            Toggle("Water Lock on start", isOn: $model.settings.autoWaterLock)
+            Toggle("Water Lock on rides", isOn: $model.settings.autoWaterLock)
             if let report = UserDefaults.standard.string(forKey: RideRecorder.waterLockReportKey) {
                 VStack(alignment: .leading) {
                     Text("Last Water Lock")

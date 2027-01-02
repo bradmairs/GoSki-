@@ -60,7 +60,7 @@ struct SettingsTab: View {
                     }
 
                     Section("Apple Watch") {
-                        Toggle("Water Lock when a ride starts", isOn: $model.settings.autoWaterLock)
+                        Toggle("Water Lock on rides", isOn: $model.settings.autoWaterLock)
                     }
 
                     Section {

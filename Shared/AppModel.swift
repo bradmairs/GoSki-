@@ -183,6 +183,10 @@ final class AppModel {
             case "finishride":
                 recorder.showDemo(settings: settings)
                 recorder.showsFinish = true
+            case "pausedride":
+                recorder.showDemo(settings: settings)
+                recorder.pause()
+                recorder.showsFinish = true
             #endif
             case "laps", "tow":
                 settings.mode = Self.demoScreen == "laps" ? .laps : .tow
