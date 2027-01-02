@@ -20,4 +20,11 @@ final class WhatsNewTests: XCTestCase {
         let titles = Release.all.flatMap(\.items).map(\.title)
         XCTAssertEqual(Set(titles).count, titles.count)
     }
+
+    /// Someone who skipped several updates sees all of them, newest first, and none they've had.
+    func testSkippedUpdatesAreAllShown() {
+        XCTAssertEqual(Release.unseen(since: 4, hasUsedApp: true).map(\.build).prefix(4), [8, 7, 6, 5])
+        XCTAssertEqual(Release.unseen(since: 6, hasUsedApp: true).map(\.build).suffix(2), [8, 7])
+        XCTAssertEqual(Release.unseen(since: 7, hasUsedApp: true).last?.build, 8)
+    }
 }

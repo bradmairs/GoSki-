@@ -88,7 +88,7 @@ Mates can be notified when a rider falls and doesn't answer. Besides the steps a
 
 ### iCloud backup
 
-Garage → **iCloud backup** copies rides, jet skis, slow zones, courses and settings to the rider's own iCloud Drive space for the app (hidden from Files), and **Import from iCloud** adds what's missing on a new or reinstalled iPhone. Off until they turn it on. It uses iCloud Documents, so there's no CloudKit schema to deploy; the phone's App ID needs iCloud with the container above, which ride groups use already. To try it in the simulator without an account, launch with `-backupFolder <path>`.
+Garage → **iCloud backup** copies rides, jet skis, slow zones, courses and settings to the rider's own iCloud Drive space for the app (hidden from Files), and **Import from iCloud** adds what's missing on a new or reinstalled iPhone. By hand with **Back up now**, or after every change with **Back up automatically** (off until they turn it on). It uses iCloud Documents, so there's no CloudKit schema to deploy; the phone's App ID needs iCloud with the container above, which ride groups use already. To try it in the simulator without an account, launch with `-backupFolder <path>`.
 
 ### Watch face
 

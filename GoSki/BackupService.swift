@@ -3,7 +3,7 @@ import GoSkiKit
 import Observation
 import UIKit
 
-/// Keeps a copy of rides, jet skis and settings in the rider's iCloud, and brings them back. Off until they turn it on.
+/// Keeps a copy of rides, jet skis and settings in the rider's iCloud, and brings them back. When they ask, or by itself if they turn that on.
 @MainActor
 @Observable
 final class BackupService {
@@ -17,6 +17,7 @@ final class BackupService {
     /// How an import went, for the rider to read.
     var report: String?
 
+    /// Whether it backs up by itself.
     var isOn = UserDefaults.standard.bool(forKey: "backsUp") {
         didSet {
             UserDefaults.standard.set(isOn, forKey: "backsUp")

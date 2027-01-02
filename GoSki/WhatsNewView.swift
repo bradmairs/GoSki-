@@ -13,6 +13,7 @@ struct WhatsNewView: View {
                 if onDone != nil {
                     Text("What's new").font(.system(.largeTitle, design: .rounded, weight: .black)).foregroundStyle(Style.brand)
                         .padding(.top, 24).accessibilityAddTraits(.isHeader)
+                    if releases.count > 1 { Text("\(releases.count) updates since you were last here").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary) }
                 }
                 ForEach(releases) { release in
                     // Only worth telling apart when there's more than one.

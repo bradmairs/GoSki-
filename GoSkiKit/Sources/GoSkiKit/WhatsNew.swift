@@ -33,7 +33,7 @@ public struct Release: Identifiable, Hashable, Sendable {
 
     public static let all = [
         Release(build: 8, items: [
-            Item("iCloud backup", "Keep a copy of your rides, jet skis and settings in your own iCloud, and import it on a new iPhone. Turn it on under Garage.",
+            Item("iCloud backup", "Keep a copy of your rides, jet skis and settings in your own iCloud, and import it on a new iPhone. Back up by hand or automatically, under Garage.",
                  symbol: "icloud"),
         ]),
         Release(build: 7, items: [

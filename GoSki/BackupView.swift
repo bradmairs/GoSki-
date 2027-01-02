@@ -9,13 +9,11 @@ struct BackupView: View {
         Form {
             SwiftUI.Group {
                 Section {
-                    Toggle("Back up to iCloud", isOn: $backup.isOn)
-                    if backup.isOn {
-                        status
-                        Button("Back up now", systemImage: "icloud.and.arrow.up") { backup.backUpNow() }.disabled(backup.work != nil)
-                    }
+                    Toggle("Back up automatically", isOn: $backup.isOn)
+                    status
+                    Button("Back up now", systemImage: "icloud.and.arrow.up") { backup.backUpNow() }.disabled(backup.work != nil)
                 } footer: {
-                    Text("Keeps a copy of your rides, jet skis, slow zones, courses and settings, after each change. Your emergency contact is in it too. It goes to your own iCloud, where only you can see it. A ride you delete leaves the backup as well.")
+                    Text("Automatic backups run after each ride or change. A backup holds your rides, jet skis, slow zones, courses and settings. Your emergency contact is in it too. It goes to your own iCloud, where only you can see it. A ride you delete leaves the backup as well.")
                 }
                 Section {
                     ImportButton()
@@ -30,7 +28,7 @@ struct BackupView: View {
         .task {
             // Sending goes on after a backup, so keep what's shown true while it's being looked at.
             while !Task.isCancelled {
-                if backup.isOn, backup.work == nil { await backup.checkUploads() }
+                if backup.lastBackup != nil, backup.work == nil { await backup.checkUploads() }
                 try? await Task.sleep(for: .seconds(5))
             }
         }
