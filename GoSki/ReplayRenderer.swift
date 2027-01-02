@@ -171,7 +171,9 @@ enum ReplayRenderer {
                 text(String(format: "JUMP %.1fs", jump.airtime), size: 44, weight: .black, color: UIColor(Style.violet), x: 360, y: 985, alignment: .center)
             }
         }
-        let stats = [("Distance", units.distanceText(frame.distance)), ("Time", Format.duration(frame.elapsed)), ("Jumps", "\(frame.jumpCount)")]
+        // Ends on the same totals as the ride's own page.
+        let (distance, time, jumps) = isEnding ? (ride.distance, ride.activeDuration, ride.jumps.count) : (frame.distance, frame.elapsed, frame.jumpCount)
+        let stats = [("Distance", units.distanceText(distance)), ("Time", Format.duration(time)), ("Jumps", "\(jumps)")]
         for (i, stat) in stats.enumerated() {
             let x = 130 + CGFloat(i) * 230
             text(stat.1, size: 38, weight: .bold, color: .white, x: x, y: 1100, alignment: .center)
