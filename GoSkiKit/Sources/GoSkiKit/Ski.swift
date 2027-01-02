@@ -72,6 +72,17 @@ extension RideSettings {
         set { if let index = skis.firstIndex(where: { $0.id == id }) { skis[index] = newValue } }
     }
 
+    /// Like a ski: one that's gone, perhaps removed on the other device while it's open here, reads as blank and ignores changes.
+    public subscript(zone id: UUID) -> SlowZone {
+        get { slowZones.first { $0.id == id } ?? SlowZone(name: "", center: Coordinate(latitude: 0, longitude: 0), radius: 200, limit: 10 / 3.6) }
+        set { if let index = slowZones.firstIndex(where: { $0.id == id }) { slowZones[index] = newValue } }
+    }
+
+    public subscript(course id: UUID) -> Course {
+        get { courses.first { $0.id == id } ?? Course(name: "", line: Coordinate(latitude: 0, longitude: 0), heading: 0) }
+        set { if let index = courses.firstIndex(where: { $0.id == id }) { courses[index] = newValue } }
+    }
+
     @discardableResult
     public mutating func addSki(at time: Date) -> Ski {
         var ski = Ski(name: "Ski \(skis.count + 1)", added: time)
@@ -125,8 +136,43 @@ extension RideSettings {
 
     // MARK: Saving and syncing
 
+    /// One setting that can be changed without the others.
+    struct Part {
+        let name: String
+        let isSame: (RideSettings, RideSettings) -> Bool
+        /// Settles a tie the same way on both devices.
+        let isBefore: (RideSettings, RideSettings) -> Bool
+        let copy: (RideSettings, inout RideSettings) -> Void
+
+        init<Value: Codable & Equatable>(_ name: String, _ path: WritableKeyPath<RideSettings, Value>) {
+            self.name = name
+            isSame = { $0[keyPath: path] == $1[keyPath: path] }
+            isBefore = { RideSettings.text($0[keyPath: path]) < RideSettings.text($1[keyPath: path]) }
+            copy = { $1[keyPath: path] = $0[keyPath: path] }
+        }
+    }
+
+    /// Parts with the same name go together: sharing was turned on for one group, and the chosen course is one of the list.
+    static var parts: [Part] {
+        [Part("units", \.units), Part("skiID", \.skiID), Part("maxHeartRate", \.maxHeartRate), Part("speedLimit", \.speedLimit),
+         Part("maxDistanceFromLaunch", \.maxDistanceFromLaunch), Part("highHeartRateAlert", \.highHeartRateAlert),
+         Part("fuelAlerts", \.fuelAlerts), Part("sunsetAlert", \.sunsetAlert), Part("jumpHaptics", \.jumpHaptics),
+         Part("autoWaterLock", \.autoWaterLock), Part("autoPause", \.autoPause), Part("emergencyCheck", \.emergencyCheck),
+         Part("emergencyAlertsGroup", \.emergencyAlertsGroup), Part("emergencyContact", \.emergencyContact), Part("mode", \.mode),
+         Part("slowZones", \.slowZones), Part("courses", \.courses), Part("courses", \.courseID), Part("riderName", \.riderName),
+         Part("group", \.groupID), Part("group", \.shareStarted)]
+    }
+
+    /// Everything in settings from before parts had their own times changed when the whole did.
+    private func changeTime(of part: String) -> Date { changed[part] ?? (changed.isEmpty ? modified : .distantPast) }
+
     /// Notes what was edited and when. Call after every change made on this device.
     public mutating func stamp(since old: RideSettings, at time: Date) {
+        let parts = Self.parts
+        // As exact as it will be once sent, so both devices hold the same time.
+        let time = Date(timeIntervalSince1970: (time.timeIntervalSince1970 * 1000).rounded() / 1000)
+        if changed.isEmpty, old.modified > .distantPast { for part in parts { changed[part.name] = old.modified } }
+        for part in parts where !part.isSame(old, self) { changed[part.name] = time }
         modified = time
         for index in skis.indices {
             guard let before = old.skis.first(where: { $0.id == skis[index].id }), before.hasSameDetails(as: skis[index]) else {
@@ -138,7 +184,7 @@ extension RideSettings {
 
     /// For saving and sending. Also carries the first ski the way versions before 4 expect, in case the other device isn't updated yet.
     public func encoded() throws -> Data {
-        let encoder = RideStore.encoder()
+        let encoder = Self.encoder()
         var current = self
         current.hasOneSki = false
         guard var object = try JSONSerialization.jsonObject(with: encoder.encode(current)) as? [String: Any] else { return Data() }
@@ -171,7 +217,7 @@ extension RideSettings {
         return try RideStore.decoder().decode(RideSettings.self, from: JSONSerialization.data(withJSONObject: fill(saved, from: defaults)))
     }
 
-    /// Combines this device's settings with the other's. The newest wins, but no ski, service or engine hour is lost.
+    /// Combines this device's settings with the other's. The newest of each part wins, and no ski, service or engine hour is lost.
     public func merged(with remote: RideSettings) -> RideSettings {
         var other = remote
         if other.hasOneSki {
@@ -184,6 +230,21 @@ extension RideSettings {
         let (newest, older) = otherIsNewer ? (other, self) : (self, other)
         var result = newest
         result.hasOneSki = false
+        result.modified = max(newest.modified, older.modified)
+        result.changed = [:]
+        for (name, parts) in Dictionary(grouping: Self.parts, by: \.name) {
+            let (new, old) = (newest.changeTime(of: name), older.changeTime(of: name))
+            let isTie = abs(new.timeIntervalSince(old)) < 0.0005
+            let usesOlder = isTie ? parts.first { !$0.isSame(newest, older) }?.isBefore(newest, older) ?? false : old > new
+            if usesOlder { for part in parts { part.copy(older, &result) } }
+            if max(new, old) > .distantPast { result.changed[name] = max(new, old) }
+        }
+        // A best lap is a best lap, whichever list it's in.
+        for index in result.courses.indices {
+            for course in newest.courses + older.courses where course.id == result.courses[index].id {
+                if let best = course.best, best.duration < result.courses[index].best?.duration ?? .infinity { result.courses[index].best = best }
+            }
+        }
         result.skis = newest.skis.map { ski in older.skis.first { $0.id == ski.id }.map(ski.merged) ?? ski }
         result.skis += older.skis.filter { ski in !newest.skis.contains { $0.id == ski.id } }
         result.skis.sort { ($0.added, $0.id.uuidString) < ($1.added, $1.id.uuidString) }
@@ -198,11 +259,28 @@ extension RideSettings {
 
     /// A tie is broken the same way on both devices, or they'd send each other their own version forever.
     static func isNewer<T: Encodable & Equatable>(_ a: T, _ aTime: Date, than b: T, _ bTime: Date) -> Bool {
-        if abs(aTime.timeIntervalSince(bTime)) >= 0.001 { return aTime > bTime }
+        if abs(aTime.timeIntervalSince(bTime)) >= 0.0005 { return aTime > bTime }
         guard a != b else { return false }
-        let encoder = RideStore.encoder()
+        return text(a) > text(b)
+    }
+
+    /// Whether the other device has nothing to learn from these. Not `==`: a time that's been sent comes back a hair different,
+    /// and the devices would go on correcting each other forever.
+    public func matches(_ other: RideSettings) -> Bool { Self.text(self) == Self.text(other) }
+
+    /// Times in whole milliseconds, which survive being sent back and forth.
+    private static func encoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode((date.timeIntervalSince1970 * 1000).rounded())
+        }
+        return encoder
+    }
+
+    private static func text<T: Encodable>(_ value: T) -> String {
+        let encoder = encoder()
         encoder.outputFormatting = .sortedKeys
-        let texts = [a, b].map { (try? encoder.encode($0)).map { String(decoding: $0, as: UTF8.self) } ?? "" }
-        return texts[0] > texts[1]
+        return (try? encoder.encode([value])).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 }

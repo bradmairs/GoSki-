@@ -41,18 +41,20 @@ struct NumberField: View {
 
 struct SlowZoneForm: View {
     @Environment(AppModel.self) private var model
-    @Binding var zone: SlowZone
+    let id: UUID
 
     var body: some View {
+        @Bindable var model = model
         let units = model.settings.units
+        let zone = model.settings[zone: id]
         Form {
             Group {
-                TextField("Name", text: $zone.name)
-                Stepper("Radius \(Int(zone.radius)) m", value: $zone.radius, in: 25...2000, step: 25)
+                TextField("Name", text: $model.settings[zone: id].name)
+                Stepper("Radius \(Int(zone.radius)) m", value: $model.settings[zone: id].radius, in: 25...2000, step: 25)
                 Stepper("Limit \(Int(units.speed(zone.limit).rounded())) \(units.speedLabel)", value: Binding {
                     units.speed(zone.limit).rounded()
                 } set: {
-                    zone.limit = units.metresPerSecond(fromSpeed: $0)
+                    model.settings[zone: id].limit = units.metresPerSecond(fromSpeed: $0)
                 }, in: 1...80, step: 1)
             }
             .themedRow()
@@ -68,11 +70,10 @@ struct SlowZoneRows: View {
     @State private var isLocating = false
 
     var body: some View {
-        @Bindable var model = model
         let units = model.settings.units
-        ForEach($model.settings.slowZones) { $zone in
+        ForEach(model.settings.slowZones) { zone in
             NavigationLink {
-                SlowZoneForm(zone: $zone)
+                SlowZoneForm(id: zone.id)
             } label: {
                 LabeledContent(zone.name, value: "\(Int(units.speed(zone.limit).rounded())) \(units.speedLabel)")
             }
@@ -101,9 +102,9 @@ struct CoursesView: View {
         @Bindable var model = model
         List {
             Group {
-                ForEach($model.settings.courses) { $course in
+                ForEach(model.settings.courses) { course in
                     VStack(alignment: .leading) {
-                        TextField("Name", text: $course.name).font(.headline)
+                        TextField("Name", text: $model.settings[course: course.id].name).font(.headline)
                         Text(course.best.map { "Best \(Format.lap($0.duration)) on \($0.date.formatted(date: .abbreviated, time: .omitted))" } ?? "No laps yet")
                             .font(.caption).foregroundStyle(.secondary)
                     }

@@ -372,8 +372,10 @@ public struct RideSettings: Codable, Hashable, Sendable {
     /// When the rider last turned sharing on, and when it last ended.
     public var shareStarted: Date?
     public var shareEnded: Date?
-    /// Newest wins when the phone and watch disagree.
+    /// When anything last changed. Versions before 8 go by this alone.
     public var modified = Date.distantPast
+    /// When each part last changed, by the names in `parts`. For each, the newest wins when the phone and watch disagree.
+    var changed: [String: Date] = [:]
 
     public init() {}
 

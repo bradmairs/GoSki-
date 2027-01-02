@@ -235,7 +235,9 @@ final class AppModel {
     }
 
     func endRide() {
-        pendingRide = recorder.finish()
+        // Asked twice, the second time has no ride, and mustn't drop the one that's waiting.
+        guard let finished = recorder.finish() else { return }
+        pendingRide = finished
         updateWatchFace()
         setSharing(false)
         // Until the rider chooses, a crash or a dead battery must not lose the ride.
@@ -510,6 +512,7 @@ final class AppModel {
     func syncRides() {
         guard !Self.isDemo else { return }
         nameRides()
+        if !settings.isSharing(at: .now) { Task { await group.removeLeftovers() } }
         #if os(watchOS)
         if !recorder.isActive { sync.sendMissingRides(rides.map(\.id), from: store) }
         #else
@@ -526,7 +529,7 @@ final class AppModel {
             self.settings = merged
             self.isStampingSettings = false
             // The other side is missing something of ours.
-            if merged != remote { self.sync.send(settings: merged) }
+            if !merged.matches(remote) { self.sync.send(settings: merged) }
         }
         sync.onReady = { [weak self] in
             guard let self else { return }

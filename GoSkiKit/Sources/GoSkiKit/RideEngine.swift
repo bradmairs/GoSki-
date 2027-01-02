@@ -117,9 +117,12 @@ public final class RideEngine {
     // MARK: Input
 
     public func ingest(_ fix: LocationFix) {
-        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= Self.maxAccuracy,
+        // One number that isn't one would make the whole ride impossible to save.
+        guard [fix.coordinate.latitude, fix.coordinate.longitude, fix.speed, fix.course].allSatisfy(\.isFinite),
+              fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= Self.maxAccuracy,
               fix.time >= summary.start.addingTimeInterval(-2),
-              fix.time > (previous?.time ?? .distantPast) else { return }
+              // A reading from before a pause can still turn up after it.
+              fix.time > (track.last?.time ?? .distantPast) else { return }
 
         if isPaused {
             lastFix = fix.time
@@ -230,7 +233,7 @@ public final class RideEngine {
     }
 
     public func ingest(_ sample: MotionSample) {
-        guard !isPaused else { return }
+        guard !isPaused, sample.g.isFinite else { return }
         let speed = previous?.speed ?? 0
 
         heldG.ingest(sample)
@@ -252,7 +255,7 @@ public final class RideEngine {
     }
 
     public func ingest(heartRate bpm: Double, at time: Date) {
-        guard bpm > 0 else { return }
+        guard bpm > 0, bpm.isFinite else { return }
         defer { lastHeartRate = (time, bpm) }
         live.heartRate = bpm
         live.zone = HeartRateZones.zone(for: bpm, max: settings.maxHeartRate)
@@ -268,7 +271,7 @@ public final class RideEngine {
     }
 
     public func update(activeEnergy kilocalories: Double) {
-        summary.activeEnergy = earlierEnergy + kilocalories
+        if kilocalories.isFinite { summary.activeEnergy = earlierEnergy + kilocalories }
     }
 
     public func pause(at time: Date) {

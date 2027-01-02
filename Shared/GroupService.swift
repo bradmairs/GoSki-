@@ -37,8 +37,16 @@ final class GroupService {
 
     static let containerID = "iCloud.com.bradmairs.pwctracker"
     private static let zonePrefix = "group-"
-    /// The group still holding our position, kept on disk in case the app dies before deleting it.
-    private static let leftoverKey = "sharedPositionGroup"
+    /// Groups that may still hold our position, kept on disk in case the app dies or loses its signal before deleting it.
+    private static let leftoverKey = "sharedPositionGroups"
+    private var leftovers: [String] {
+        get { UserDefaults.standard.stringArray(forKey: Self.leftoverKey) ?? UserDefaults.standard.string(forKey: "sharedPositionGroup").map { [$0] } ?? [] }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.leftoverKey)
+            // Before build 8 there was room for one.
+            UserDefaults.standard.removeObject(forKey: "sharedPositionGroup")
+        }
+    }
 
     nonisolated static func key(_ zone: CKRecordZone.ID) -> String { "\(zone.ownerName)/\(zone.zoneName)" }
 
@@ -228,12 +236,13 @@ final class GroupService {
         guard !isDemo, !isSending, let zone = Self.zone(from: groupID), let place = Self.place(live),
               pacer.shouldSend(at: .now, place: place, isOverboard: live.overboard != nil || live.needsHelp == true, needsHelp: live.needsHelp == true) else { return }
         isSending = true
-        UserDefaults.standard.set(groupID, forKey: Self.leftoverKey)
         // A speed below zero says the rider needs help. Older versions ignore it and still show them as overboard,
         // and no new field means iCloud's schema stays as it is.
         let (speed, isOverboard) = (live.needsHelp == true ? -1 : live.speed, live.overboard != nil || live.needsHelp == true)
         enqueue { [self] in
             defer { isSending = false }
+            // Here rather than sooner, or a removal still in the queue would cross it off.
+            if !leftovers.contains(groupID) { leftovers.append(groupID) }
             do {
                 let record = CKRecord(recordType: "Rider", recordID: CKRecord.ID(recordName: try await recordName(), zoneID: zone))
                 // Encrypted fields: readable by the group's members, not by whoever runs the app's container.
@@ -243,7 +252,10 @@ final class GroupService {
                 record.encryptedValues["speed"] = speed
                 record.encryptedValues["updated"] = Date.now
                 record.encryptedValues["overboard"] = isOverboard ? 1 : 0
-                let (saved, _) = try await database(for: zone).modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+                // Waiting longer would only hold up newer positions. Left alone, iCloud may keep trying for days.
+                let (saved, _) = try await database(for: zone).configuredWith(configuration: Self.brief) {
+                    try await $0.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+                }
                 for result in saved.values { _ = try result.get() }
                 lastSent = .now
                 problem = nil
@@ -260,22 +272,42 @@ final class GroupService {
         return live.overboard?.coordinate ?? live.position
     }
 
-    /// Removes this rider's position from the group. If there's no signal the leftover is removed next time the app runs,
-    /// and other riders' apps stop showing it after 15 minutes regardless.
+    private static var brief: CKOperation.Configuration {
+        let configuration = CKOperation.Configuration()
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 30
+        return configuration
+    }
+
+    /// Removes this rider's position from the group. If there's no signal the leftover is removed when the app next opens or
+    /// comes into range of the other device, and other riders' apps stop showing it after 15 minutes regardless.
     func stopSharing() async {
         pacer = SharePacer()
         lastSent = nil
-        guard !isDemo, let key = UserDefaults.standard.string(forKey: Self.leftoverKey), let zone = Self.zone(from: key) else { return }
+        await removeLeftovers()
+    }
+
+    /// Only for when nothing is being shared.
+    func removeLeftovers() async {
+        guard !isDemo, !leftovers.isEmpty else { return }
         enqueue { [self] in
-            do {
-                let id = CKRecord.ID(recordName: try await recordName(), zoneID: zone)
-                let (_, deleted) = try await database(for: zone).modifyRecords(saving: [], deleting: [id])
-                for result in deleted.values { try result.get() }
-                UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
-            } catch let error as CKError where [.zoneNotFound, .userDeletedZone, .unknownItem].contains(error.code) {
-                UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
-            } catch {
-                problem = "Your last position couldn't be removed yet. It will be once you're back online."
+            for key in leftovers {
+                guard let zone = Self.zone(from: key) else {
+                    leftovers.removeAll { $0 == key }
+                    continue
+                }
+                do {
+                    let id = CKRecord.ID(recordName: try await recordName(), zoneID: zone)
+                    let (_, deleted) = try await database(for: zone).configuredWith(configuration: Self.brief) {
+                        try await $0.modifyRecords(saving: [], deleting: [id])
+                    }
+                    for result in deleted.values { try result.get() }
+                    leftovers.removeAll { $0 == key }
+                } catch let error as CKError where [.zoneNotFound, .userDeletedZone, .unknownItem].contains(error.code) {
+                    leftovers.removeAll { $0 == key }
+                } catch {
+                    problem = "Your last position couldn't be removed yet. It will be when you open the app with a signal."
+                }
             }
         }
         await writes?.value

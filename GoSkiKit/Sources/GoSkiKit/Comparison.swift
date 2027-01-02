@@ -13,7 +13,8 @@ public struct RideComparison: Sendable {
         public var otherSpeed: Double
         /// Goes up at each break in the shared route.
         public var stretch: Int
-        public var id: Double { distance }
+        /// The stretch too, because one starts at the distance the last one ended.
+        public var id: [Double] { [Double(stretch), distance] }
 
         public var verdict: Verdict {
             let gap = speed - otherSpeed
