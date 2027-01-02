@@ -63,11 +63,14 @@ enum ReplayRenderer {
             guard let buffer else { throw Failure() }
             CVPixelBufferLockBaseAddress(buffer, [])
             if let canvas = context(data: CVPixelBufferGetBaseAddress(buffer), bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), isOpaque: true) {
-                UIGraphicsPushContext(canvas)
-                background.draw(in: CGRect(origin: .zero, size: size))
-                if let image = trail.makeImage() { UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size)) }
-                draw(frame, at: project(frame.coordinate), ride: ride.summary, units: units, isEnding: number >= replay.frameCount)
-                UIGraphicsPopContext()
+                // Or the pictures from hundreds of frames pile up in memory until the end.
+                autoreleasepool {
+                    UIGraphicsPushContext(canvas)
+                    background.draw(in: CGRect(origin: .zero, size: size))
+                    if let image = trail.makeImage() { UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size)) }
+                    draw(frame, at: project(frame.coordinate), ride: ride.summary, units: units, isEnding: number >= replay.frameCount)
+                    UIGraphicsPopContext()
+                }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(number), timescale: CMTimeScale(framesPerSecond))) else {

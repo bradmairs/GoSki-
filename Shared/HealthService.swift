@@ -14,6 +14,10 @@ final class HealthService: NSObject {
     #if os(watchOS)
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
+    /// Asked for, but not reported back yet.
+    private var requested: (state: HKWorkoutSessionState, time: Date)?
+    /// What to ask for once that has happened, when the rider has changed their mind in the meantime.
+    private var next: HKWorkoutSessionState?
     #endif
 
     nonisolated static var configuration: HKWorkoutConfiguration {
@@ -94,6 +98,7 @@ final class HealthService: NSObject {
         builder.delegate = self
         self.session = session
         self.builder = builder
+        (requested, next) = (nil, nil)
         session.startActivity(with: date)
         do {
             try await builder.beginCollection(at: date)
@@ -104,8 +109,32 @@ final class HealthService: NSObject {
     }
 
     /// Pausing a paused workout is an error, so each only acts when there's something to change.
-    func pause() { if session?.state == .running { session?.pause() } }
-    func resume() { if session?.state == .paused { session?.resume() } }
+    func pause() { change(to: .paused) }
+    func resume() { change(to: .running) }
+
+    private func change(to state: HKWorkoutSessionState) {
+        guard let session, session.state == .running || session.state == .paused else { return }
+        next = nil
+        if let onItsWay, onItsWay != session.state {
+            if onItsWay != state { next = state }
+        } else if session.state != state {
+            requested = (state, .now)
+            if state == .paused { session.pause() } else { session.resume() }
+        }
+    }
+
+    /// Given up on after a few seconds, so a request that came to nothing can't block the next one.
+    private var onItsWay: HKWorkoutSessionState? { requested.flatMap { Date.now.timeIntervalSince($0.time) < 5 ? $0.state : nil } }
+
+    /// True if the workout is on its way to somewhere else, so this report says nothing about what the rider wants.
+    private func isOutOfDate(_ state: HKWorkoutSessionState) -> Bool {
+        guard state == .running || state == .paused else { return false }
+        if let onItsWay, onItsWay != state { return true }
+        requested = nil
+        guard let wanted = next, wanted != state else { return false }
+        change(to: wanted)
+        return true
+    }
 
     var sessionStateName: String {
         switch session?.state {
@@ -212,7 +241,7 @@ extension HealthService: HKWorkoutSessionDelegate {
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
                                     from fromState: HKWorkoutSessionState, date: Date) {
         Task { @MainActor in
-            guard workoutSession === session else { return }
+            guard workoutSession === session, !isOutOfDate(workoutSession.state) else { return }
             // The state now, not the one reported: after a quick pause and resume an old report would undo the newer tap.
             switch workoutSession.state {
             case .paused: onSessionPaused(true)
