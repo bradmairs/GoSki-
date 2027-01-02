@@ -16,11 +16,12 @@ struct RideView: View {
             }
             StatsPage().containerBackground(Style.violet.gradient.opacity(0.35), for: .tabView).tag(1)
             NavigationPage().containerBackground(Color.blue.gradient.opacity(0.35), for: .tabView).tag(2)
-            SpotsPage().containerBackground(Color.teal.gradient.opacity(0.3), for: .tabView).tag(6)
             if model.settings.groupID != nil {
                 GroupList().containerBackground(Color.green.gradient.opacity(0.25), for: .tabView).tag(5)
             }
             ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView).tag(3)
+            // Last, so a long list never stands between the rider and the controls.
+            SpotsPage().containerBackground(Color.teal.gradient.opacity(0.3), for: .tabView).tag(6)
         }
         .tabViewStyle(.verticalPage)
         .sheet(isPresented: $recorder.showsFinish) { FinishPanel() }

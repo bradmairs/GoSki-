@@ -253,6 +253,9 @@ struct LiveView: View {
             }
         }
         .buttonStyle(.borderedProminent)
+        // Words cut short or split in two are no help in a hurry.
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

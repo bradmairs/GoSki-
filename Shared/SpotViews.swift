@@ -103,7 +103,7 @@ struct SpotArrows: View {
             HStack(spacing: 10) {
                 DirectionArrow(bearing: live.bearing(to: spot.place), facing: facing, color: spot.kind.color).frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(spot.title).font(.headline).lineLimit(1)
+                    Text(spot.title).font(.headline).lineLimit(2)
                     if let distance = live.distance(to: spot.place), let bearing = live.bearing(to: spot.place) {
                         Text("\(model.settings.units.distanceText(distance)) \(Angle.compassPoint(bearing))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                     }

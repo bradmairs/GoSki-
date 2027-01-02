@@ -582,23 +582,28 @@ final class AppModel {
     #if os(watchOS)
     private static let keptOnWatch = 20
 
-    /// Makes room by dropping older rides the phone has. It's asked again first: a phone that was wiped may have lost them since.
+    /// Makes room by dropping older rides the phone has. It's asked again first: a new or wiped phone may not have them any more.
+    /// Once each launch it's asked about them all, so that such a phone gets back what's here.
     private func clearOldRides() {
-        guard !isClearing, !RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: sync.confirmed).isEmpty else { return }
+        guard !isClearing, !hasRechecked || !RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: sync.confirmed).isEmpty else { return }
         isClearing = true
         Task {
             defer { isClearing = false }
-            let old = RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: sync.confirmed)
-            guard let saved = await sync.stillThere(old), !recorder.isActive else { return }
-            var cleared: Set<UUID> = []
-            for ride in rides where saved.contains(ride.id) && ride.id != pendingRide?.id {
-                if (try? store.clear(ride)) != nil { cleared.insert(ride.id) }
+            let known = sync.confirmed
+            let asked = rides.map(\.id).filter(known.contains)
+            guard !asked.isEmpty, let saved = await sync.stillThere(asked) else { return }
+            hasRechecked = true
+            guard !recorder.isActive else { return }
+            let old = Set(RideStore.clearable(rides, keeping: Self.keptOnWatch, saved: saved))
+            let cleared = Set(rides.filter { old.contains($0.id) && (try? store.clear($0)) != nil }.map(\.id))
+            if !cleared.isEmpty {
+                rides.removeAll { cleared.contains($0.id) }
+                pastRides = store.past()
             }
-            guard !cleared.isEmpty else { return }
-            rides.removeAll { cleared.contains($0.id) }
-            pastRides = store.past()
+            if saved.count < asked.count { sync.sendMissingRides(rides.map(\.id), from: store) }
         }
     }
+    @ObservationIgnored private var hasRechecked = false
     @ObservationIgnored private var isClearing = false
     #endif
 

@@ -14,6 +14,9 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - **Overboard** button that marks the spot and points back to it; a hard impact followed by a sudden stop marks it automatically
 - Send your current position as a Maps link (a snapshot, not live tracking)
 - Fuel estimate based on your ski's burn rate, with a warning once a third is used
+- Turn back alert when the fuel left only just covers the way back, from the distance to launch, your pace so far and your ski's burn rate, with about 30% to spare. An estimate, not a promise
+- Spots: an arrow and distance to each ramp, fuel stop, sandbar and hazard you've saved; save one where you are with a tap
+- Lock Screen and Dynamic Island on the iPhone: speed, time and distance without unlocking. iOS only lets this start with the app open, so for a watch ride open it on the iPhone once
 - Alerts for speed, distance from launch, sunset and high heart rate
 - Water Lock when the ride starts, so spray can't press buttons
 - Auto-pause: the clock stops after 30 seconds of drifting and starts again when you ride off (never in lap racing)
@@ -27,6 +30,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Each ride sorted into sections: summary, laps or tow runs, graphs, and jumps
 - Rides named after the part of day and the place ("Morning ride, Glenelg"). A name you type stays. Apple looks up the place from where the ride started
 - Every ride on one map: tap a route to see which rides went there (iPhone)
+- Photos taken during a ride, pinned along its route (iPhone). Read from the photo library by time each time a ride is opened; never copied, backed up or shared, and replay videos and ride cards leave them out
 - Logbook and personal records, for all your jet skis or just one
 - What's New, with pictures, after each update, and under Garage at any time (iPhone). Add each build's changes to `WhatsNew.swift`
 - Season totals: hours, distance and top speed by month
@@ -37,6 +41,9 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Replay video of the route with speed and jumps (iPhone), with or without the map
 
 **Ride types and upkeep**
+- Launch checklist: life jacket, bung, kill cord and fuel, or your own list (edited on the iPhone). Ticks clear after each ride
+- Rego and insurance dates for each ski, shown for the last 30 days, with iPhone notifications 30 days before, 7 days before and on the day
+- The watch keeps its last 20 rides once the iPhone has the older ones. It asks the iPhone again before removing any, keeps whatever isn't there, and its records still count them all
 - Slow zones: circles on the map with their own limit, added with a touch and hold; the watch buzzes every few seconds while you're over it
 - Lap racing: set a start line as you cross it, then see each lap live against your best
 - Tow: counts wakeboard and tube runs automatically, with time and speed
@@ -88,7 +95,7 @@ Mates can be notified when a rider falls and doesn't answer. Besides the steps a
 
 ### iCloud backup
 
-Garage → **iCloud backup** copies rides, jet skis, slow zones, courses and settings to the rider's own iCloud Drive space for the app (hidden from Files), and **Import from iCloud** adds what's missing on a new or reinstalled iPhone. By hand with **Back up now**, or after every change with **Back up automatically** (off until they turn it on). It uses iCloud Documents, so there's no CloudKit schema to deploy; the phone's App ID needs iCloud with the container above, which ride groups use already. To try it in the simulator without an account, launch with `-backupFolder <path>`.
+Garage → **iCloud backup** copies rides, jet skis, slow zones, spots, the checklist, courses and settings to the rider's own iCloud Drive space for the app (hidden from Files), and **Import from iCloud** adds what's missing on a new or reinstalled iPhone. By hand with **Back up now**, or after every change with **Back up automatically** (off until they turn it on). It uses iCloud Documents, so there's no CloudKit schema to deploy; the phone's App ID needs iCloud with the container above, which ride groups use already. To try it in the simulator without an account, launch with `-backupFolder <path>`.
 
 ### Watch face
 
@@ -106,6 +113,7 @@ To see the app with sample rides, add `-demo` to the scheme's launch arguments. 
 | `Shared` | Sensors, Health, watch–phone sync and design, used by both apps |
 | `GoSki` | iPhone screens |
 | `GoSkiWatch` | Watch screens |
+| `GoSkiWidgets`, `ActivityShared` | The Lock Screen ride; the second is also in the iPhone app |
 | `GoSkiWatchWidgets`, `WidgetShared` | Watch face complications; the second is also in the watch app |
 
 New files added to these folders are picked up by Xcode automatically.
