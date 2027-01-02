@@ -205,26 +205,47 @@ struct LaunchTimer {
     }
 }
 
-/// A hard impact at speed followed by an abrupt stop.
+/// A hard impact at speed followed by an abrupt stop. A watch that goes under with its rider loses GPS, so time without
+/// readings doesn't count as riding on, and a long silence straight after an impact is taken for a stop.
 struct FallDetector {
     static let impactG = 3.5
     static let minSpeed = 6.0
     static let stoppedSpeed = 1.5
     static let window = 6.0
+    /// Readings further apart than this mean reception was lost.
+    static let maxGap = 3.0
+    /// Ridden on for longer than this after the impact, losing reception says nothing about a fall.
+    static let maxRidden = 2.5
+    static let silence = 30.0
 
     private var impact: Date?
+    private var lastReading: Date?
+    private var ridden = 0.0
 
-    mutating func ingest(_ sample: MotionSample, speed: Double) {
-        if sample.g >= Self.impactG, speed >= Self.minSpeed { impact = sample.time }
+    /// True when nothing has been heard for a while since an impact.
+    mutating func ingest(_ sample: MotionSample, speed: Double) -> Bool {
+        guard let lastReading else { return false }
+        // Without reception the speed is an old one, and a swimmer's arm hits the water hard too.
+        if sample.g >= Self.impactG, speed >= Self.minSpeed, sample.time.timeIntervalSince(lastReading) <= Self.maxGap {
+            impact = sample.time
+            ridden = 0
+        }
+        guard let impact, ridden <= Self.maxRidden,
+              sample.time.timeIntervalSince(max(impact, lastReading)) >= Self.silence else { return false }
+        self.impact = nil
+        return true
     }
 
     mutating func ingest(time: Date, speed: Double) -> Bool {
-        guard let impact else { return false }
-        if time.timeIntervalSince(impact) > Self.window {
+        defer { lastReading = time }
+        guard let impact, time > impact else { return false }
+        let gap = time.timeIntervalSince(max(impact, lastReading ?? impact))
+        if gap <= Self.maxGap { ridden += gap }
+        if ridden > Self.window || (gap > Self.maxGap && ridden > Self.maxRidden) {
             self.impact = nil
             return false
         }
-        guard time > impact, speed <= Self.stoppedSpeed else { return false }
+        guard speed <= Self.stoppedSpeed else { return false }
         self.impact = nil
         return true
     }

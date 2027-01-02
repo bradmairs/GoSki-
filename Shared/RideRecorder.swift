@@ -446,8 +446,8 @@ final class RideRecorder: NSObject {
                 guard let self, !Task.isCancelled else { return }
                 self.tick()
                 seconds += 1
-                // Long rides take longer to write, so write them half as often.
-                if seconds % (seconds > 3600 ? 120 : 60) == 0, let checkpoint = self.engine?.checkpoint(at: .now) { self.onCheckpoint(checkpoint) }
+                // Once early on, when there are first positions to go by. Long rides take longer to write, so write them half as often.
+                if seconds == 10 || seconds % (seconds > 3600 ? 120 : 60) == 0, let checkpoint = self.engine?.checkpoint(at: .now) { self.onCheckpoint(checkpoint) }
             }
         }
     }

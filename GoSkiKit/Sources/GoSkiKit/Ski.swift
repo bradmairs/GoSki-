@@ -42,7 +42,7 @@ public struct Ski: Codable, Hashable, Identifiable, Sendable {
         result.service.watchHours = max(service.watchHours, other.service.watchHours)
         let known = Set(result.service.entries.map(\.id))
         result.service.entries += (service.entries + other.service.entries).filter { !known.contains($0.id) }
-        result.service.entries.sort { ($0.date, $0.id.uuidString) < ($1.date, $1.id.uuidString) }
+        result.service.entries.sort { ($0.date.sentTime, $0.id.uuidString) < ($1.date.sentTime, $1.id.uuidString) }
         result.isRemoved = isRemoved || other.isRemoved
         return result
     }
@@ -257,7 +257,7 @@ extension RideSettings {
         }
         result.skis = newest.skis.map { ski in older.skis.first { $0.id == ski.id }.map(ski.merged) ?? ski }
         result.skis += older.skis.filter { ski in !newest.skis.contains { $0.id == ski.id } }
-        result.skis.sort { ($0.added, $0.id.uuidString) < ($1.added, $1.id.uuidString) }
+        result.skis.sort { ($0.added.sentTime, $0.id.uuidString) < ($1.added.sentTime, $1.id.uuidString) }
         // Each device removed the other's last ski.
         if result.activeSkis.isEmpty, !result.skis.isEmpty { result.skis[0].isRemoved = false }
         if !result.activeSkis.contains(where: { $0.id == result.skiID }), let first = result.activeSkis.first { result.skiID = first.id }
@@ -283,7 +283,7 @@ extension RideSettings {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in
             var container = encoder.singleValueContainer()
-            try container.encode((date.timeIntervalSince1970 * 1000).rounded())
+            try container.encode(date.sentTime)
         }
         return encoder
     }
@@ -293,4 +293,9 @@ extension RideSettings {
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode([value])).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
+}
+
+private extension Date {
+    /// Whole milliseconds, as the other device gets it. Sorting by anything finer, the two could order a list differently and never agree.
+    var sentTime: Double { (timeIntervalSince1970 * 1000).rounded() }
 }

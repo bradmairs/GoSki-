@@ -194,8 +194,7 @@ public final class RideEngine {
         if let turn = turnDetector.ingest(time: point.time, course: point.course, speed: point.speed) { summary.turns.append(turn) }
         summary.launches += launchTimer.ingest(time: fix.time, speed: speed)
         if fallDetector.ingest(time: fix.time, speed: speed) {
-            addWaypoint(.possibleFall, at: fix.coordinate, time: fix.time)
-            alerts.append(.possibleFall)
+            noteFall(at: fix.coordinate, time: fix.time)
         }
 
         let zone = slowZoneMonitor.ingest(time: fix.time, place: fix.coordinate, speed: speed, zones: settings.slowZones)
@@ -246,7 +245,7 @@ public final class RideEngine {
             roughnessCount += 1
         }
 
-        fallDetector.ingest(sample, speed: speed)
+        if fallDetector.ingest(sample, speed: speed), let position = live.position { noteFall(at: position, time: sample.time) }
         if let hit = jumpDetector.ingest(sample, speed: speed) {
             let jump = Jump(time: hit.time, airtime: hit.airtime, landingG: hit.landingG, speed: hit.speed, coordinate: previous?.coordinate)
             summary.jumps.append(jump)
@@ -394,6 +393,11 @@ public final class RideEngine {
     }
 
     // MARK: Helpers
+
+    private func noteFall(at place: Coordinate, time: Date) {
+        addWaypoint(.possibleFall, at: place, time: time)
+        alerts.append(.possibleFall)
+    }
 
     private func addTowRun(_ run: TowRun) {
         summary.towRuns = (summary.towRuns ?? []) + [run]
