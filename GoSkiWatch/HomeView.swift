@@ -40,7 +40,7 @@ struct HomeView: View {
                     }
                 }
                 ExpiryNotices()
-                if !model.settings.checklist.isEmpty {
+                if model.settings.usesChecklist, !model.settings.checklist.isEmpty {
                     NavigationLink {
                         List { ChecklistRows() }.navigationTitle("Checklist")
                     } label: {
@@ -173,6 +173,7 @@ struct SettingsView: View {
             Toggle("Sunset alert", isOn: $model.settings.sunsetAlert)
             Toggle("Jump haptics", isOn: $model.settings.jumpHaptics)
             NavigationLink { EmergencySettings() } label: { Label("Emergency check", systemImage: "sos") }
+            Toggle("Launch checklist", isOn: $model.settings.usesChecklist)
             Toggle("Auto-pause when drifting", isOn: $model.settings.autoPause)
             Toggle("Water Lock on start", isOn: $model.settings.autoWaterLock)
             if let report = UserDefaults.standard.string(forKey: RideRecorder.waterLockReportKey) {

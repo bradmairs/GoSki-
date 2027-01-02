@@ -71,10 +71,16 @@ final class NewFeatureTests: XCTestCase {
 
     func testOldSettingsGetTheStandardChecklist() throws {
         var object = try JSONSerialization.jsonObject(with: RideSettings().encoded()) as! [String: Any]
-        for key in ["spots", "checklist", "turnBackAlert"] { object[key] = nil }
+        for key in ["spots", "checklist", "usesChecklist", "turnBackAlert"] { object[key] = nil }
         let old = try RideSettings.decode(JSONSerialization.data(withJSONObject: object))
         XCTAssertEqual(old.checklist, ChecklistItem.standard)
         XCTAssertTrue(old.turnBackAlert)
+        XCTAssertFalse(old.usesChecklist, "off until it's asked for")
+        XCTAssertFalse(RideSettings().usesChecklist)
+        var on = old
+        on.usesChecklist = true
+        on.stamp(since: old, at: t0)
+        XCTAssertTrue(old.merged(with: on).usesChecklist, "turned on for the watch too")
         XCTAssertEqual(Set(old.checklist.map(\.id)).count, 4)
     }
 

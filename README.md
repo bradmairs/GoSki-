@@ -41,7 +41,7 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 - Replay video of the route with speed and jumps (iPhone), with or without the map
 
 **Ride types and upkeep**
-- Launch checklist: life jacket, bung, kill cord and fuel, or your own list (edited on the iPhone). Ticks clear after each ride
+- Launch checklist, off until turned on (Garage → Launch checklist, or Settings on the watch): life jacket, bung, kill cord and fuel, or your own list (edited on the iPhone). Ticks clear after each ride, and a ride can start without it
 - Rego and insurance dates for each ski, shown for the last 30 days, with iPhone notifications 30 days before, 7 days before and on the day
 - The watch keeps its last 20 rides once the iPhone has the older ones. It asks the iPhone again before removing any, keeps whatever isn't there, and its records still count them all
 - Slow zones: circles on the map with their own limit, added with a touch and hold; the watch buzzes every few seconds while you're over it

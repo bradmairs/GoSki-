@@ -2,14 +2,14 @@ import GoSkiKit
 import SwiftUI
 import UserNotifications
 
-/// On the Ride page until everything's ticked.
+/// On the Ride page, for riders who turned it on. Starting a ride never waits for it.
 struct ChecklistCard: View {
     @Environment(AppModel.self) private var model
     @State private var isOpen = AppModel.demoScreen == "checklist"
 
     var body: some View {
         let items = model.settings.checklist
-        if !items.isEmpty {
+        if model.settings.usesChecklist, !items.isEmpty {
             TimelineView(.everyMinute) { context in
                 let left = model.ticks.left(of: items, at: context.date)
                 DisclosureGroup(isExpanded: $isOpen) {
@@ -33,25 +33,36 @@ struct ChecklistEditor: View {
         @Bindable var model = model
         List {
             Section {
-                ForEach($model.settings.checklist) { $item in TextField("Check", text: $item.text) }
-                    .onDelete { model.settings.checklist.remove(atOffsets: $0) }
-                    .onMove { model.settings.checklist.move(fromOffsets: $0, toOffset: $1) }
-                TextField("Add something to check", text: $new).onSubmit(add)
+                Toggle("Show before a ride", isOn: $model.settings.usesChecklist.animation())
             } footer: {
-                Text("Shown before a ride on your iPhone and Apple Watch. Ticks clear after each ride. Swipe to remove one.")
+                Text("A list to tick off on your iPhone and Apple Watch. You can start a ride without it.")
             }
             .themedRow()
-            if model.settings.checklist != ChecklistItem.standard {
-                Button("Use the standard list") { model.settings.checklist = ChecklistItem.standard }.themedRow()
-            }
+            if model.settings.usesChecklist { checks }
         }
         .themedList()
         .navigationTitle("Launch checklist")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditButton() }
+        .toolbar { if model.settings.usesChecklist { EditButton() } }
         .onDisappear {
             add()
             model.settings.checklist.removeAll { $0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        }
+    }
+
+    @ViewBuilder private var checks: some View {
+        @Bindable var model = model
+        Section {
+            ForEach($model.settings.checklist) { $item in TextField("Check", text: $item.text) }
+                .onDelete { model.settings.checklist.remove(atOffsets: $0) }
+                .onMove { model.settings.checklist.move(fromOffsets: $0, toOffset: $1) }
+            TextField("Add something to check", text: $new).onSubmit(add)
+        } footer: {
+            Text("Ticks clear after each ride. Swipe to remove one.")
+        }
+        .themedRow()
+        if model.settings.checklist != ChecklistItem.standard {
+            Button("Use the standard list") { model.settings.checklist = ChecklistItem.standard }.themedRow()
         }
     }
 

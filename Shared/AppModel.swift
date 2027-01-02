@@ -121,6 +121,7 @@ final class AppModel {
             settings.slowZones = [SlowZone(name: "Marina", center: launch, radius: 250, limit: 10 / 3.6),
                                   SlowZone(name: "Swim beach", center: launch.moved(metres: 900, bearing: 35), radius: 180, limit: 5 / 3.6)]
             settings.craft.name = "Blue ski"
+            settings.usesChecklist = Self.demoScreen?.hasPrefix("checklist") == true
             settings.spots = [Spot(kind: .ramp, place: launch, name: "Harbour ramp"), Spot(kind: .fuel, place: launch.moved(metres: 1400, bearing: 300)),
                               Spot(kind: .sandbar, place: launch.moved(metres: 1100, bearing: 80)), Spot(kind: .hazard, place: launch.moved(metres: 700, bearing: 140), name: "Old pylons")]
             settings[ski: Ski.firstID].regoExpires = Calendar.current.date(byAdding: .day, value: 12, to: .now)

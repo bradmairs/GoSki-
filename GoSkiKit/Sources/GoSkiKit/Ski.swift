@@ -161,7 +161,7 @@ extension RideSettings {
          Part("fuelAlerts", \.fuelAlerts), Part("sunsetAlert", \.sunsetAlert), Part("jumpHaptics", \.jumpHaptics),
          Part("autoWaterLock", \.autoWaterLock), Part("autoPause", \.autoPause), Part("emergencyCheck", \.emergencyCheck),
          Part("emergencyAlertsGroup", \.emergencyAlertsGroup), Part("emergencyContact", \.emergencyContact), Part("mode", \.mode),
-         Part("slowZones", \.slowZones), Part("spots", \.spots), Part("checklist", \.checklist), Part("turnBackAlert", \.turnBackAlert), Part("courses", \.courses), Part("courses", \.courseID), Part("riderName", \.riderName),
+         Part("slowZones", \.slowZones), Part("spots", \.spots), Part("checklist", \.checklist), Part("usesChecklist", \.usesChecklist), Part("turnBackAlert", \.turnBackAlert), Part("courses", \.courses), Part("courses", \.courseID), Part("riderName", \.riderName),
          Part("group", \.groupID), Part("group", \.shareStarted)]
     }
 

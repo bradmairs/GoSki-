@@ -14,7 +14,7 @@ struct SettingsTab: View {
                     Section {
                         NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
                         NavigationLink { SpotsView() } label: { Label("Spots", systemImage: "mappin.and.ellipse").badge(model.settings.spots.count) }
-                        NavigationLink { ChecklistEditor() } label: { Label("Launch checklist", systemImage: "checklist").badge(model.settings.checklist.count) }
+                        NavigationLink { ChecklistEditor() } label: { Label("Launch checklist", systemImage: "checklist").badge(model.settings.usesChecklist ? "On" : "Off") }
                         NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
                     }
                     Section {

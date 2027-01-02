@@ -366,6 +366,8 @@ public struct RideSettings: Codable, Hashable, Sendable {
     public var mode = RideMode.free
     public var slowZones: [SlowZone] = []
     public var spots: [Spot] = []
+    /// Off until the rider wants one.
+    public var usesChecklist = false
     /// What to check before launching.
     public var checklist = ChecklistItem.standard
     /// Warns when the fuel left only just covers the way back.
