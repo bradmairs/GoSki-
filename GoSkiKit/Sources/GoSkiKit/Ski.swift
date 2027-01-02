@@ -214,7 +214,7 @@ extension RideSettings {
             saved["skis"] = [fill(first, from: blank)]
             saved["hasOneSki"] = true
         }
-        return try RideStore.decoder().decode(RideSettings.self, from: JSONSerialization.data(withJSONObject: fill(saved, from: defaults)))
+        return try RideStore.decoder().read(RideSettings.self, from: JSONSerialization.data(withJSONObject: fill(saved, from: defaults)))
     }
 
     /// Combines this device's settings with the other's. The newest of each part wins, and no ski, service or engine hour is lost.

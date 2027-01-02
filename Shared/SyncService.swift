@@ -149,7 +149,7 @@ final class SyncService: NSObject {
         guard let id = message["ride"] as? String, let piece = message["piece"] as? Data,
               let number = message["number"] as? Int, let count = message["count"] as? Int,
               let data = assembler.add(piece, number: number, of: count, id: id) else { return [:] }
-        guard let ride = try? RideStore.decoder().decode(Ride.self, from: data) else { return ["saved": false] }
+        guard let ride = try? RideStore.decoder().read(Ride.self, from: data) else { return ["saved": false] }
         return ["saved": onRide(ride)]
     }
     #endif
@@ -170,14 +170,14 @@ extension SyncService: WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data) {
-        guard let live = try? RideStore.decoder().decode(LiveSnapshot.self, from: data) else { return }
+        guard let live = try? RideStore.decoder().read(LiveSnapshot.self, from: data) else { return }
         Task { @MainActor in onLive(live) }
     }
 
     nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
         // The file is deleted as soon as this returns, so read it here.
         guard let data = try? Data(contentsOf: file.fileURL),
-              let ride = try? RideStore.decoder().decode(Ride.self, from: data) else { return }
+              let ride = try? RideStore.decoder().read(Ride.self, from: data) else { return }
         Task { @MainActor in _ = onRide(ride) }
     }
 

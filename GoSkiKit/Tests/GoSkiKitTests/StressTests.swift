@@ -80,6 +80,50 @@ final class StressTests: XCTestCase {
         XCTAssertEqual(engine.ride(endingAt: t0.addingTimeInterval(15)).track.count, 14)
     }
 
+    /// Files and messages cut short or scrambled must be turned down, never crash.
+    func testDamagedFilesAreTurnedDown() throws {
+        let store = try RideStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        var random = SeededRandom(seed: 5)
+        var ride = DemoRide.make(start: t0, minutes: 2)
+        ride.complete()
+        try store.save(ride)
+        let good = try Data(contentsOf: store.rideURL(ride.id))
+        let summary = store.directory.appendingPathComponent("\(ride.id.uuidString).summary")
+        for round in 0..<300 {
+            var bad = round % 2 == 0 ? good.prefix(Int.random(in: 0..<good.count, using: &random)) : good
+            if round % 2 == 1 { for _ in 0..<3 { bad[Int.random(in: 0..<bad.count, using: &random)] = UInt8.random(in: 0...255, using: &random) } }
+            try Data(bad).write(to: store.rideURL(ride.id))
+            try Data(bad.prefix(400)).write(to: summary)
+            try Data(bad).write(to: store.directory.appendingPathComponent("unfinished"))
+            _ = (store.summaries(), store.checkpoint(), try? store.load(ride.id), try? RideSettings.decode(Data(bad)))
+            if let opened = try? store.load(ride.id) { _ = (GPX.export(opened), RouteProgress(opened), Replay(opened), Analysis.charted(opened, limit: 100)) }
+        }
+        // And back to normal once the file is good again.
+        try good.write(to: store.rideURL(ride.id))
+        XCTAssertEqual(store.summaries().map(\.id), [ride.id])
+        XCTAssertEqual(try store.load(ride.id).track.count, ride.track.count)
+    }
+
+    func testRidePiecesInAnyOrder() {
+        var random = SeededRandom(seed: 9)
+        for size in [1, 49_999, 50_000, 50_001, 260_000] {
+            let data = Data((0..<size).map { UInt8(truncatingIfNeeded: $0) })
+            let pieces = Parcel.split(data)
+            var box = Parcel.Assembler()
+            // The first piece starts it off. After that anything goes.
+            var result = box.add(pieces[0], number: 0, of: pieces.count, id: "a")
+            for i in pieces.indices.dropFirst().shuffled(using: &random) { result = box.add(pieces[i], number: i, of: pieces.count, id: "a") }
+            XCTAssertEqual(result, data)
+        }
+    }
+
+    func testExportedTitleIsAlwaysValid() {
+        var ride = DemoRide.make(start: t0, minutes: 1)
+        ride.summary.title = "Tom & \u{0}\u{1B}<Jerry>\n"
+        XCTAssertTrue(GPX.export(ride).contains("<trk><name>Tom &amp; &lt;Jerry&gt;</name>"))
+    }
+
     /// Opening the app reads every ride's entry. This is a computer, so the limits are loose: they catch only a big slip.
     func testALargeLogbookOpensQuickly() throws {
         let store = try RideStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))

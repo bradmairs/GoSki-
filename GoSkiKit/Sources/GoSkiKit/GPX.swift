@@ -23,7 +23,7 @@ public enum GPX {
             var ext = ""
             if let hr = p.heartRate { ext += "<gpxtpx:hr>\(Int(hr.rounded()))</gpxtpx:hr>" }
             ext += "<gpxtpx:speed>\(number(p.speed, 2))</gpxtpx:speed>"
-            if let course = p.course { ext += "<gpxtpx:course>\(number(course, 1))</gpxtpx:course>" }
+            if let course = p.course { ext += "<gpxtpx:course>\(number(course >= 359.95 ? 0 : course, 1))</gpxtpx:course>" }
             out += "<trkpt \(position(p.coordinate))><time>\(iso.string(from: p.time))</time><extensions><gpxtpx:TrackPointExtension>\(ext)</gpxtpx:TrackPointExtension></extensions></trkpt>\n"
         }
         if segment != nil { out += "</trkseg>\n" }
@@ -39,7 +39,9 @@ public enum GPX {
     }
 
     private static func escape(_ text: String) -> String {
-        text.replacingOccurrences(of: "&", with: "&amp;")
+        // Control characters, which pasted text can bring along, make the whole file invalid.
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0xFFFE && $0.value != 0xFFFF }))
+            .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
     }

@@ -91,7 +91,7 @@ public struct Conditions: Sendable, Equatable {
             var number: Double?
             init(from decoder: Decoder) throws { number = try? decoder.singleValueContainer().decode(Double.self) }
         }
-        let w = try JSONDecoder().decode(Response.self, from: weather).current
+        let w = try JSONDecoder().read(Response.self, from: weather).current
         guard let wind = w["wind_speed_10m"]?.number else { throw CocoaError(.coderValueNotFound) }
         windSpeed = wind
         airTemperature = w["temperature_2m"]?.number
@@ -108,12 +108,12 @@ public struct Conditions: Sendable, Equatable {
             var hourly: Hourly
         }
         // Worth showing the rest without it.
-        if let hourly = try? JSONDecoder().decode(Forecast.self, from: weather).hourly {
+        if let hourly = try? JSONDecoder().read(Forecast.self, from: weather).hourly {
             windForecast = zip(hourly.time, hourly.wind_speed_10m).compactMap { time, speed in
                 speed.map { WindHour(time: Date(timeIntervalSince1970: time), speed: $0) }
             }
         }
-        let m = marine.flatMap { try? JSONDecoder().decode(Response.self, from: $0).current } ?? [:]
+        let m = marine.flatMap { try? JSONDecoder().read(Response.self, from: $0).current } ?? [:]
         waveHeight = m["wave_height"]?.number
         wavePeriod = m["wave_period"]?.number
         waterTemperature = m["sea_surface_temperature"]?.number

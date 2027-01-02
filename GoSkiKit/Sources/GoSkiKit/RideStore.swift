@@ -1,5 +1,14 @@
 import Foundation
 
+extension JSONDecoder {
+    /// `decode`, for anything from a file or another device. On its own that can crash on damaged text instead of reporting it,
+    /// and a damaged ride would then stop the app from ever opening.
+    public func read<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        guard String(data: data, encoding: .utf8) != nil else { throw CocoaError(.fileReadCorruptFile) }
+        return try decode(type, from: data)
+    }
+}
+
 /// Rides as JSON files: `<id>.ride` holds everything, `<id>.summary` keeps the logbook list fast to load.
 public struct RideStore: Sendable {
     public let directory: URL
@@ -42,8 +51,8 @@ public struct RideStore: Sendable {
     }
 
     public func load(_ id: UUID) throws -> Ride {
-        var ride = try Self.decoder().decode(Ride.self, from: Data(contentsOf: rideURL(id)))
-        if let data = try? Data(contentsOf: summaryURL(id)), let listed = try? Self.decoder().decode(RideSummary.self, from: data) {
+        var ride = try Self.decoder().read(Ride.self, from: Data(contentsOf: rideURL(id)))
+        if let data = try? Data(contentsOf: summaryURL(id)), let listed = try? Self.decoder().read(RideSummary.self, from: data) {
             ride.summary.title = listed.title
             ride.summary.place = listed.place
             ride.summary.outline = listed.outline
@@ -63,7 +72,7 @@ public struct RideStore: Sendable {
         return files.filter { $0.pathExtension == "ride" }.compactMap { file in
             guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { return nil }
             if let data = try? Data(contentsOf: summaryURL(id)),
-               let summary = try? Self.decoder().decode(RideSummary.self, from: data) { return summary }
+               let summary = try? Self.decoder().read(RideSummary.self, from: data) { return summary }
             guard let ride = try? load(id) else { return nil }
             try? Self.encoder().encode(ride.summary).write(to: summaryURL(id), options: .atomic)
             return ride.summary
@@ -83,8 +92,8 @@ public struct RideStore: Sendable {
     public func checkpoint() -> Checkpoint? {
         guard let data = try? Data(contentsOf: checkpointURL) else { return nil }
         // Versions before 6 wrote the ride alone.
-        guard let found = (try? Self.decoder().decode(Checkpoint.self, from: data))
-            ?? (try? Self.decoder().decode(Ride.self, from: data)).map(Checkpoint.init(finished:)) else { return nil }
+        guard let found = (try? Self.decoder().read(Checkpoint.self, from: data))
+            ?? (try? Self.decoder().read(Ride.self, from: data)).map(Checkpoint.init(finished:)) else { return nil }
         guard !FileManager.default.fileExists(atPath: rideURL(found.ride.id).path) else {
             clearCheckpoint()
             return nil
