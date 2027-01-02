@@ -78,9 +78,12 @@ jobs:
           [ $size = default ] || xcrun simctl ui "$UDID" content_size $size
           for screen in ${ONLY:-${{ matrix.screens }}}; do
             xcrun simctl terminate "$UDID" ${{ matrix.bundle }} || true
-            xcrun simctl launch "$UDID" ${{ matrix.bundle }} -demo -screen $screen
+            pid=$(xcrun simctl launch "$UDID" ${{ matrix.bundle }} -demo -screen $screen | awk '{print $NF}')
             # The replay is a video that has to be made first.
             sleep $([ $screen = replay ] && echo 45 || echo 10)
+            # A screen at rest should use little. Apps in the simulator are ordinary processes of this Mac.
+            before=$(ps -o time= -p $pid || echo gone); sleep 4
+            echo "USE $screen $size: $before to $(ps -o time= -p $pid || echo gone) of processor time in 4 s, $(( $(ps -o rss= -p $pid || echo 0) / 1024 )) MB"
             xcrun simctl io "$UDID" screenshot "shots/$screen$([ $size = default ] || echo "-$size").png"
           done
           done
