@@ -165,7 +165,7 @@ struct EmergencySettings: View {
                     Section {
                         Toggle("Alert my ride group", isOn: $model.settings.emergencyAlertsGroup).disabled(model.settings.groupID == nil)
                     } footer: {
-                        Text(model.settings.groupID == nil ? "Join or create a ride group first."
+                        Text(model.settings.groupID == nil ? model.pro.isPro ? "Join or create a ride group first." : "Ride groups are part of Pro. The check itself is free, and so are the buttons to reach your emergency contact."
                              : "If you don't answer in a minute, your group gets your position, even if you weren't sharing it. It needs a signal, and they need notifications on.")
                     }
                     Section {

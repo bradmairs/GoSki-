@@ -10,6 +10,8 @@ struct LogbookTab: View {
         ? AppModel.shared.rides.filter { ($0.laps == nil) != (AppModel.demoScreen == "lapresults") }.prefix(1).map { .ride($0.id) } : []
     /// The ride whose map is open.
     @State private var mapped: RideSummary?
+    /// The Pro feature asked for without having it.
+    @State private var wanted: Pro.Feature?
     @State private var skiID = AppModel.demoScreen == "filter" ? AppModel.shared.settings.skis.last?.id : nil
 
     var body: some View {
@@ -17,7 +19,7 @@ struct LogbookTab: View {
         NavigationStack(path: $path) {
             List {
                 ForEach(rides) { ride in
-                    NavigationLink(value: LogbookPage.ride(ride.id)) { RideRow(ride: ride) { mapped = ride } }
+                    NavigationLink(value: LogbookPage.ride(ride.id)) { RideRow(ride: ride) { if model.pro.isPro { mapped = ride } else { wanted = .rideMap } } }
                         .listRowBackground(Color.white.opacity(0.06))
                 }
                 .onDelete { offsets in offsets.map { rides[$0].id }.forEach(model.delete) }
@@ -38,7 +40,7 @@ struct LogbookTab: View {
             .navigationTitle("Logbook")
             .toolbar {
                 SkiFilter(skiID: $skiID)
-                if !model.rides.isEmpty { Button("All rides on a map", systemImage: "map") { path.append(.map) } }
+                if !model.rides.isEmpty { Button("All rides on a map", systemImage: "map") { if model.pro.isPro { path.append(.map) } else { wanted = .allRides } } }
             }
             .navigationDestination(for: LogbookPage.self) { page in
                 switch page {
@@ -46,6 +48,7 @@ struct LogbookTab: View {
                 case .map: AllRidesMap(skiID: $skiID)
                 }
             }
+            .sheet(item: $wanted) { feature in NavigationStack { ProView(reason: feature) } }
             .fullScreenCover(item: $mapped) { SavedRideMap(id: $0.id) }
         }
     }

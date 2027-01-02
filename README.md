@@ -67,6 +67,17 @@ The Xcode project, targets and folders keep the original working name, GoSki.
 
 **Before you launch:** wind, gusts, temperature, UV, waves and the wind for the next hours, on the Ride page (iPhone) or under Wind & waves (watch). Nothing is fetched until you turn it on; after that the iPhone keeps it up to date while the page is open. You can turn it off again from the card.
 
+## Free and Pro
+
+Pro adds ride graphs, full screen ride maps, every ride on one map, personal bests, seasons, ride groups, slow zones, spots, courses, the launch checklist and more than one jet ski. Everything else is free. The rules are in `GoSkiKit/Sources/GoSkiKit/Pro.swift`.
+
+- **Without Pro nothing is deleted or stops working:** zones, spots, courses, skis and a checklist that are already there stay in use and can be changed or removed. Only adding more is locked. The emergency check still alerts a group the rider was already in, and mates who need help are always shown.
+- **Pro is free in every 0.x version,** with a switch under Garage → PWC Tracker Pro to see the free version. Version 1.0.0 ends that by itself, so **never submit a 0.x version to the App Store**.
+- **The watch** goes by what the iPhone says, and by its own StoreKit record.
+- **To sell it:** create any of `com.bradmairs.pwctracker.pro.lifetime`, `.yearly` or `.monthly` in App Store Connect. The app shows whichever are on sale, at Apple's price. Buying hasn't been tested, as none exist yet. A subscription also needs links to a privacy policy and terms on the Pro screen.
+- **Weather:** Open-Meteo's free service is for non-commercial use (see the end), so it needs a paid plan or a replacement before Pro is sold.
+- `-demo -nopro` shows the free version with sample rides.
+
 ## Run it
 
 Needs Xcode 16 or later, iOS 17+, watchOS 10+.

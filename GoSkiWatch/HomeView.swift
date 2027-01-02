@@ -172,8 +172,9 @@ struct SettingsView: View {
             Toggle("Fuel alerts", isOn: $model.settings.fuelAlerts)
             Toggle("Sunset alert", isOn: $model.settings.sunsetAlert)
             Toggle("Jump haptics", isOn: $model.settings.jumpHaptics)
+            NavigationLink { ProView() } label: { LabeledContent("Pro", value: model.pro.isPro ? "On" : "Off") }
             NavigationLink { EmergencySettings() } label: { Label("Emergency check", systemImage: "sos") }
-            Toggle("Launch checklist", isOn: $model.settings.usesChecklist)
+            ChecklistToggle(title: "Launch checklist")
             Toggle("Auto-pause when drifting", isOn: $model.settings.autoPause)
             Toggle("Water Lock on rides", isOn: $model.settings.autoWaterLock)
             if let report = UserDefaults.standard.string(forKey: RideRecorder.waterLockReportKey) {
@@ -254,7 +255,8 @@ struct SummaryView: View {
             if let ride, !ride.track.isEmpty, let layers {
                 RoutePreview(ride: ride, layers: layers, highlight: selection?.coordinate).frame(height: 130).listRowInsets(EdgeInsets())
                 SpeedLegend(ride: ride, units: model.settings.units)
-                if chart.count > 1 {
+                if !model.pro.isPro { ProRow(feature: .graphs) }
+                if chart.count > 1, model.pro.isPro {
                     RideCharts(points: chart, start: summary.start, units: model.settings.units, selection: $selection)
                 }
             }

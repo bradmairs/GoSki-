@@ -10,14 +10,15 @@ struct RoutePreview: View {
     #if os(iOS)
     var photos: RidePhotos?
     #endif
+    @Environment(AppModel.self) private var model
     @State private var isExpanded = AppModel.demoScreen == "map"
 
     var body: some View {
-        Button { isExpanded = true } label: {
+        ProButton(.rideMap) { isExpanded = true } label: {
             Map(initialPosition: .rect(layers.area), interactionModes: []) { RouteContent(layers: layers, highlight: highlight) }
                 .allowsHitTesting(false)
                 .overlay(alignment: .topTrailing) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    Image(systemName: model.pro.isPro ? "arrow.up.left.and.arrow.down.right" : "lock.fill")
                         .font(.footnote.bold()).padding(8).background(.ultraThinMaterial, in: Circle()).padding(8)
                 }
                 .contentShape(Rectangle())

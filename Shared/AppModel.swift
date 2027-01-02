@@ -66,6 +66,7 @@ final class AppModel {
 
     let recorder: RideRecorder
     let group = GroupService()
+    let pro = ProStore()
     @ObservationIgnored let health: HealthService
     @ObservationIgnored let store: RideStore
     let sync = SyncService()
@@ -353,6 +354,11 @@ final class AppModel {
     }
 
     func joinGroup(_ invitation: CKShare.Metadata) async {
+        // Not accepted, so the same invitation works later.
+        guard pro.isPro else {
+            errorMessage = "Ride groups are part of PWC Tracker Pro. Turn Pro on in the iPhone app, under Garage, then open the invitation again."
+            return
+        }
         if let id = await group.accept(invitation) {
             settings.groupID = id
         } else {
@@ -388,7 +394,7 @@ final class AppModel {
     private func recordResults(of ride: Ride) {
         var updated = settings
         updated.countHours(of: ride.summary)
-        if let course = ride.summary.course { updated.keep(course) }
+        if let course = ride.summary.course { updated.keep(course, isPro: pro.isPro) }
         settings = updated
         fuel.use(ride.summary.fuelUsed, from: settings[ski: settings.skiID(of: ride.summary)])
     }
@@ -622,9 +628,15 @@ final class AppModel {
             // The other side is missing something of ours.
             if !merged.matches(remote) { self.sync.send(settings: merged) }
         }
+        #if os(iOS)
+        sync.isPro = { [weak self] in self?.pro.isPro }
+        pro.onChange = { [weak self] in if let self { self.sync.send(settings: self.settings) } }
+        #else
+        sync.onPro = { [weak self] in self?.pro.hear(fromPhone: $0) }
+        #endif
         sync.onReady = { [weak self] in
             guard let self else { return }
-            if self.settings.modified > .distantPast { self.sync.send(settings: self.settings) }
+            self.sync.send(settings: self.settings)
             self.syncRides()
         }
         #if os(watchOS)

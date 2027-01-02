@@ -30,10 +30,9 @@ struct ChecklistEditor: View {
     @State private var new = ""
 
     var body: some View {
-        @Bindable var model = model
         List {
             Section {
-                Toggle("Show before a ride", isOn: $model.settings.usesChecklist.animation())
+                ChecklistToggle(title: "Show before a ride")
             } footer: {
                 Text("A list to tick off on your iPhone and Apple Watch. You can start a ride without it.")
             }
@@ -56,7 +55,7 @@ struct ChecklistEditor: View {
             ForEach($model.settings.checklist) { $item in TextField("Check", text: $item.text) }
                 .onDelete { model.settings.checklist.remove(atOffsets: $0) }
                 .onMove { model.settings.checklist.move(fromOffsets: $0, toOffset: $1) }
-            TextField("Add something to check", text: $new).onSubmit(add)
+            if model.pro.isPro { TextField("Add something to check", text: $new).onSubmit(add) }
         } footer: {
             Text("Ticks clear after each ride. Swipe to remove one.")
         }

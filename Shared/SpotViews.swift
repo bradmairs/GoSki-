@@ -75,7 +75,7 @@ struct SpotRows: View {
             let gone = offsets.map { spots[$0].id }
             model.settings.spots.removeAll { gone.contains($0.id) }
         }
-        Button(isLocating ? "Finding you…" : "Add one where I am", systemImage: "location.fill") {
+        ProButton(.spots) {
             isLocating = true
             model.recorder.requestLocationPermission()
             Task {
@@ -86,6 +86,8 @@ struct SpotRows: View {
                 }
                 isLocating = false
             }
+        } label: {
+            Label(isLocating ? "Finding you…" : "Add one where I am", systemImage: "location.fill")
         }
         .disabled(isLocating)
     }

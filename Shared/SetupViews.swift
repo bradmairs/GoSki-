@@ -79,7 +79,7 @@ struct SlowZoneRows: View {
             }
         }
         .onDelete { model.settings.slowZones.remove(atOffsets: $0) }
-        Button(isLocating ? "Finding you…" : "Add one where I am", systemImage: "location.fill") {
+        ProButton(.slowZones) {
             isLocating = true
             model.recorder.requestLocationPermission()
             Task {
@@ -90,6 +90,8 @@ struct SlowZoneRows: View {
                 }
                 isLocating = false
             }
+        } label: {
+            Label(isLocating ? "Finding you…" : "Add one where I am", systemImage: "location.fill")
         }
         .disabled(isLocating)
     }
@@ -113,6 +115,7 @@ struct CoursesView: View {
                     model.settings.courses.remove(atOffsets: $0)
                     if model.settings.course == nil { model.settings.courseID = nil }
                 }
+                if !model.pro.isPro { ProRow(feature: .courses) }
                 Text("To make a course, start a ride with the type set to Lap racing and tap Set start line as you cross where you want it.")
                     .font(.footnote).foregroundStyle(.secondary)
             }

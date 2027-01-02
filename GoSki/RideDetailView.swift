@@ -172,7 +172,8 @@ struct RideDetailView: View {
 
     @ViewBuilder private func graphs(_ ride: Ride) -> some View {
         if AppModel.demoScreen != "graphs" { map(ride, height: 200) }
-        if chart.count > 1 {
+        if chart.count > 1, !model.pro.isPro { ProRow(feature: .graphs).padding().glassCard() }
+        if chart.count > 1, model.pro.isPro {
             RideCharts(points: chart, start: ride.summary.start, units: model.settings.units, selection: $selection).padding().glassCard()
         }
         SummaryTiles(summary: ride.summary, show: .body)

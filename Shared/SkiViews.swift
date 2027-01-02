@@ -52,7 +52,7 @@ struct SkiRows: View {
                 }
             }
         }
-        Button("Add a jet ski", systemImage: "plus") { new = model.settings.addSki(at: .now) }
+        ProButton(.skis) { new = model.settings.addSki(at: .now) } label: { Label("Add a jet ski", systemImage: "plus") }
             .sheet(item: $new) { ski in
                 NavigationStack {
                     SkiForm(id: ski.id)

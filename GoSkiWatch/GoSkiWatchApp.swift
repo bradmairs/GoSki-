@@ -19,7 +19,10 @@ struct GoSkiWatchApp: App {
                 // The "Start ride" button on the watch face.
                 .onOpenURL { if $0 == GlanceStore.startURL { Task { await model.startRide() } } }
         }
-        .onChange(of: phase, initial: true) { if phase == .active { model.syncRides() } }
+        .onChange(of: phase, initial: true) { if phase == .active {
+            model.syncRides()
+            Task { await model.pro.refresh() }
+        } }
     }
 }
 
@@ -75,6 +78,8 @@ struct RootView: View {
                 NavigationStack { RecordsView() }
             } else if AppModel.demoScreen == "complications" {
                 ComplicationDemo()
+            } else if AppModel.demoScreen == "pro" {
+                NavigationStack { ProView() }
             } else if AppModel.demoScreen == "emergency" {
                 NavigationStack { EmergencySettings() }
             } else if AppModel.demoScreen == "season" {

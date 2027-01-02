@@ -12,10 +12,15 @@ struct SettingsTab: View {
                 Group {
                     Section("Your jet skis") { SkiRows() }
                     Section {
-                        NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(model.settings.slowZones.count) }
-                        NavigationLink { SpotsView() } label: { Label("Spots", systemImage: "mappin.and.ellipse").badge(model.settings.spots.count) }
-                        NavigationLink { ChecklistEditor() } label: { Label("Launch checklist", systemImage: "checklist").badge(model.settings.usesChecklist ? "On" : "Off") }
-                        NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(model.settings.courses.count) }
+                        NavigationLink { ProView() } label: {
+                            Label("PWC Tracker Pro", systemImage: "star.fill").badge(model.pro.isPro ? "On" : "")
+                        }
+                    }
+                    Section {
+                        NavigationLink { SlowZonesView() } label: { Label("Slow zones", systemImage: "tortoise.fill").badge(badge(model.settings.slowZones.count)) }
+                        NavigationLink { SpotsView() } label: { Label("Spots", systemImage: "mappin.and.ellipse").badge(badge(model.settings.spots.count)) }
+                        NavigationLink { ChecklistEditor() } label: { Label("Launch checklist", systemImage: "checklist").badge(model.settings.usesChecklist ? Text("On") : model.pro.isPro ? Text("Off") : lock) }
+                        NavigationLink { CoursesView() } label: { Label("Courses", systemImage: "flag.checkered").badge(badge(model.settings.courses.count)) }
                     }
                     Section {
                         NavigationLink { EmergencySettings() } label: { Label("Emergency check", systemImage: "sos").badge(model.settings.emergencyCheck ? "On" : "Off") }
@@ -80,6 +85,10 @@ struct SettingsTab: View {
             .navigationTitle("Garage")
         }
     }
+
+    private var lock: Text { Text(Image(systemName: "lock.fill")).accessibilityLabel("Part of Pro") }
+
+    private func badge(_ count: Int) -> Text? { count > 0 ? Text("\(count)") : model.pro.isPro ? nil : lock }
 
     @ViewBuilder
     private func limit(_ title: String, _ label: String, _ value: Binding<Double?>, initial: Double,

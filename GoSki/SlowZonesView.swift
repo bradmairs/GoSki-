@@ -5,6 +5,7 @@ import SwiftUI
 struct SlowZonesView: View {
     @Environment(AppModel.self) private var model
     @State private var camera = MapCameraPosition.automatic
+    @State private var showsPro = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +24,7 @@ struct SlowZonesView: View {
                     }
                 }
                 .mapControls { MapUserLocationButton() }
-                .onMapHold(proxy) { model.addSlowZone(at: $0) }
+                .onMapHold(proxy) { if model.pro.isPro { model.addSlowZone(at: $0) } else { showsPro = true } }
                 .sensoryFeedback(.success, trigger: model.settings.slowZones.count) { $1 > $0 }
             }
             .frame(maxHeight: .infinity)
@@ -38,6 +39,7 @@ struct SlowZonesView: View {
             .themedList()
             .frame(maxHeight: 320)
         }
+        .proSheet(.slowZones, isPresented: $showsPro)
         .navigationTitle("Slow zones")
         .navigationBarTitleDisplayMode(.inline)
     }

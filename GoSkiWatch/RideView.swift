@@ -21,7 +21,7 @@ struct RideView: View {
             }
             ControlsPage().containerBackground(Color.gray.gradient.opacity(0.35), for: .tabView).tag(3)
             // Last, so a long list never stands between the rider and the controls.
-            SpotsPage().containerBackground(Color.teal.gradient.opacity(0.3), for: .tabView).tag(6)
+            if model.pro.isPro || !model.settings.spots.isEmpty { SpotsPage().containerBackground(Color.teal.gradient.opacity(0.3), for: .tabView).tag(6) }
         }
         .tabViewStyle(.verticalPage)
         .sheet(isPresented: $recorder.showsFinish) { FinishPanel() }
@@ -182,13 +182,13 @@ private struct SpotsPage: View {
         let live = model.recorder.snapshot
         List {
             SpotArrows(live: live, facing: model.recorder.facing)
-            Button("Save this spot", systemImage: "mappin.and.ellipse") {
+            if model.pro.isPro { Button("Save this spot", systemImage: "mappin.and.ellipse") {
                 if let place = live.position {
                     model.addSpot(at: place)
                     WKInterfaceDevice.current().play(.success)
                 }
             }
-            .disabled(live.position == nil)
+            .disabled(live.position == nil) }
         }
         .navigationTitle("Spots")
     }

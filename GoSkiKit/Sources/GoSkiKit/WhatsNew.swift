@@ -34,6 +34,7 @@ public struct Release: Identifiable, Hashable, Sendable {
     public static let all = [
         Release(build: 10, items: [
             Item("Falls noticed under water", "The emergency check now also notices a possible fall when your watch goes under or loses GPS.", symbol: "sos"),
+            Item("PWC Tracker Pro", "Pro is on for everyone, free, until the App Store release. See what's in it, or turn it off to try the free version, under Garage.", symbol: "star.fill"),
         ]),
         Release(build: 9, items: [
             Item("Pause and lock again", "Unlock your watch and tap Pause. When you resume, or ride off after a stop, Water Lock comes back on by itself.", symbol: "drop.fill"),

@@ -14,6 +14,12 @@ struct RecordsView: View {
             if bests.rideCount > 0 {
                 LabeledContent("Rides", value: "\(bests.rideCount)")
                 LabeledContent("Total", value: units.distanceText(bests.totalDistance))
+                if !model.pro.isPro {
+                    ProRow(feature: .bests)
+                    ProRow(feature: .seasons)
+                }
+            }
+            if bests.rideCount > 0, model.pro.isPro {
                 if let ride = bests.topSpeed { LabeledContent("Max speed", value: units.speedText(ride.topSpeed)) }
                 if let ride = bests.bestTenSeconds { LabeledContent("Best 10 s", value: units.speedText(ride.bestTenSeconds)) }
                 ForEach(bests.bestLaunches, id: \.target) { best in

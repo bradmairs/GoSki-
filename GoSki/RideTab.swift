@@ -192,11 +192,13 @@ struct LiveView: View {
                 .padding()
                 .glassCard()
 
-                if !isRemote {
+                if !isRemote, model.pro.isPro || !model.settings.spots.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         SpotArrows(live: live, facing: facing, limit: 4)
-                        Button("Save this spot", systemImage: "mappin.and.ellipse") { if let place = live.position { model.addSpot(at: place) } }
-                            .disabled(live.position == nil)
+                        if model.pro.isPro {
+                            Button("Save this spot", systemImage: "mappin.and.ellipse") { if let place = live.position { model.addSpot(at: place) } }
+                                .disabled(live.position == nil)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding().glassCard()

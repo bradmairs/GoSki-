@@ -14,6 +14,8 @@ final class SyncService: NSObject {
     @ObservationIgnored var hasRide: (String) -> Bool = { _ in false }
     @ObservationIgnored var onSettings: (RideSettings) -> Void = { _ in }
     @ObservationIgnored var onLive: (LiveSnapshot) -> Void = { _ in }
+    @ObservationIgnored var isPro: () -> Bool? = { nil }
+    @ObservationIgnored var onPro: (Bool) -> Void = { _ in }
     /// Called once the other device can be talked to.
     @ObservationIgnored var onReady: () -> Void = {}
 
@@ -47,9 +49,14 @@ final class SyncService: NSObject {
         #endif
     }
 
+    /// The phone also says whether Pro is on.
     func send(settings: RideSettings) {
-        guard isCounterpartInstalled, let data = try? settings.encoded() else { return }
-        try? session?.updateApplicationContext(["settings": data])
+        guard isCounterpartInstalled else { return }
+        var context: [String: Any] = [:]
+        // Settings nobody has touched aren't worth sending.
+        if settings.modified > .distantPast, let data = try? settings.encoded() { context["settings"] = data }
+        if let isPro = isPro() { context["pro"] = isPro }
+        if !context.isEmpty { try? session?.updateApplicationContext(context) }
     }
 
     #if os(watchOS)
@@ -172,16 +179,17 @@ final class SyncService: NSObject {
 
 extension SyncService: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        let context = session.receivedApplicationContext["settings"] as? Data
+        let context = session.receivedApplicationContext
+        let (data, isPro) = (context["settings"] as? Data, context["pro"] as? Bool)
         Task { @MainActor in
-            receive(settings: context)
+            receive(settings: data, isPro: isPro)
             onReady()
         }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
-        let data = context["settings"] as? Data
-        Task { @MainActor in receive(settings: data) }
+        let (data, isPro) = (context["settings"] as? Data, context["pro"] as? Bool)
+        Task { @MainActor in receive(settings: data, isPro: isPro) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data) {
@@ -232,7 +240,8 @@ extension SyncService: WCSessionDelegate {
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     #endif
 
-    private func receive(settings data: Data?) {
+    private func receive(settings data: Data?, isPro: Bool?) {
+        if let isPro { onPro(isPro) }
         guard let data, let settings = try? RideSettings.decode(data) else { return }
         onSettings(settings)
     }

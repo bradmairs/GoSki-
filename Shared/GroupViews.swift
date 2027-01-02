@@ -6,6 +6,16 @@ struct ShareControls: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if model.pro.isPro {
+            controls
+        } else {
+            // Without Pro it can only be stopped.
+            if model.settings.isSharing(at: .now) { Button("Stop sharing my location", systemImage: "location.slash") { model.setSharing(false) } }
+            ProRow(feature: .groups)
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
         @Bindable var model = model
         if model.group.groups.count > 1 || (model.settings.groupID == nil && !model.group.groups.isEmpty) {
             Picker("Group", selection: $model.settings.groupID) {

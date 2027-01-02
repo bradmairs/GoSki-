@@ -20,8 +20,8 @@ struct RecordsTab: View {
                             LabeledContent("Time on the water", value: Format.duration(bests.totalDuration))
                             LabeledContent("Jumps", value: "\(bests.totalJumps)")
                         }
-                        Section("Seasons") { SeasonRows(rides: rides) }
-                        Section("Personal bests") {
+                        Section("Seasons") { if model.pro.isPro { SeasonRows(rides: rides) } else { ProRow(feature: .seasons) } }
+                        if !model.pro.isPro { Section("Personal bests") { ProRow(feature: .bests) } } else { Section("Personal bests") {
                             record("Top speed", "gauge.with.needle", bests.topSpeed) { units.speedText($0.topSpeed) }
                             record("Fastest 10 seconds", "stopwatch", bests.bestTenSeconds) { units.speedText($0.bestTenSeconds) }
                             ForEach(bests.bestLaunches, id: \.target) { best in
@@ -32,7 +32,7 @@ struct RecordsTab: View {
                             record("Longest ride", "point.topleft.down.to.point.bottomright.curvepath", bests.longestRide) { units.distanceText($0.distance) }
                             record("Biggest air", "arrow.up", bests.longestJump) { String(format: "%.1f s", $0.longestJump?.airtime ?? 0) }
                             record("Hardest turn", "arrow.triangle.turn.up.right.diamond", bests.hardestTurn) { String(format: "%.1f g", $0.hardestTurn?.peakLateralG ?? 0) }
-                        }
+                        } }
                     }
                 }
                 .listRowBackground(Color.white.opacity(0.06))

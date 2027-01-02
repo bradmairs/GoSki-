@@ -44,6 +44,7 @@ struct SpotsView: View {
     @State private var camera = MapCameraPosition.automatic
     /// Just added, to say what it is.
     @State private var new: Spot?
+    @State private var showsPro = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,7 +54,7 @@ struct SpotsView: View {
                     SpotPins(spots: model.settings.spots)
                 }
                 .mapControls { MapUserLocationButton() }
-                .onMapHold(proxy) { new = model.addSpot(at: $0) }
+                .onMapHold(proxy) { if model.pro.isPro { new = model.addSpot(at: $0) } else { showsPro = true } }
                 .sensoryFeedback(.success, trigger: model.settings.spots.count) { $1 > $0 }
             }
             .frame(maxHeight: .infinity)
@@ -67,6 +68,7 @@ struct SpotsView: View {
             }
             .themedList()
             .frame(maxHeight: 320)
+            .proSheet(.spots, isPresented: $showsPro)
         }
         .navigationTitle("Spots")
         .navigationBarTitleDisplayMode(.inline)

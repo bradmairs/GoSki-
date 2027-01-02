@@ -21,7 +21,7 @@ struct GroupView: View {
     private var current: GroupService.Group? { model.group.groups.first { $0.id == model.settings.groupID } }
 
     var body: some View {
-        let riders = model.group.riders
+        let riders = model.shownRiders
         VStack(spacing: 0) {
             Map(position: $camera) {
                 UserAnnotation()
@@ -43,9 +43,9 @@ struct GroupView: View {
                     Section {
                         ShareControls()
                         if let current, current.isOwned {
-                            Button("Invite or manage people", systemImage: "person.badge.plus") { invite(current) }.disabled(isWorking)
+                            Button(model.pro.isPro ? "Invite or manage people" : "Manage people", systemImage: "person.badge.plus") { invite(current) }.disabled(isWorking)
                         }
-                        if model.group.groups.isEmpty {
+                        if model.group.groups.isEmpty, model.pro.isPro {
                             Button("Create a ride group", systemImage: "person.3.fill") { isNaming = true }.disabled(isWorking)
                         }
                     } footer: {
@@ -54,7 +54,7 @@ struct GroupView: View {
                     if current != nil {
                         Section { AlertSubscriptionToggle() }
                         Section("Out now") {
-                            if riders.isEmpty { Text("Nobody is sharing right now.").foregroundStyle(.secondary) }
+                            if riders.isEmpty { Text(model.pro.isPro ? "Nobody is sharing right now." : "Nobody needs help right now.").foregroundStyle(.secondary) }
                             ForEach(riders) { RiderRow(rider: $0, from: model.recorder.isActive ? model.recorder.snapshot.position : nil) }
                         }
                     }
@@ -68,7 +68,7 @@ struct GroupView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu("More", systemImage: "ellipsis.circle") {
-                Button("New group", systemImage: "plus") { isNaming = true }
+                if model.pro.isPro { Button("New group", systemImage: "plus") { isNaming = true } }
                 if let current {
                     Button(current.isOwned ? "Delete group" : "Leave group", systemImage: "trash", role: .destructive) { removing = current }
                 }
